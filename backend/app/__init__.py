@@ -1,0 +1,1 @@
+# Jware Trader 7 - Automated Trading System Backend

@@ -1,0 +1,115 @@
+services:
+  # TimescaleDB for time-series market data
+  timescaledb:
+    image: timescale/timescaledb:latest-pg15
+    container_name: jware_timescaledb
+    environment:
+      POSTGRES_DB: trading_db
+      POSTGRES_USER: trading_user
+      POSTGRES_PASSWORD: xK9mP2vR8qL3nY7wE5uF6tH
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "5432:5432"
+    volumes:
+      - timescale_data:/var/lib/postgresql/data
+      - ./database/init:/docker-entrypoint-initdb.d
+    networks:
+      - trading_network
+    restart: unless-stopped
+
+  # Redis for caching and session storage
+  redis:
+    image: redis:7-alpine
+    container_name: jware_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - trading_network
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+
+  # Python FastAPI backend
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: jware_backend
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://trading_user:xK9mP2vR8qL3nY7wE5uF6tH@timescaledb:5432/trading_db
+      - REDIS_URL=redis://redis:6379
+      - ALPACA_API_KEY=PKK35JOZB8BM4XCE56H9
+      - ALPACA_SECRET_KEY=QDWmuVSkp7w8EJEmP3i7bxKfxIYP6CkQ0wuj5or8
+      - POLYGON_API_KEY=HxLdH_f6aO8Yp2pHgFA9AZSQIlN6cEnH
+      - ENVIRONMENT=development
+      - LOG_LEVEL=info
+      - SECRET_KEY=9Kf3mX8qR7vP2nY6wE4uT5gH1jL0cV9bN8mX7qP3fG6hJ5kL2nR8wE4uT7vY9mX6
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - backend_cache:/app/.cache
+    networks:
+      - trading_network
+    depends_on:
+      - timescaledb
+      - redis
+    restart: unless-stopped
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  # React PWA frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: jware_frontend
+    environment:
+      - REACT_APP_API_URL=http://localhost:8000
+      - REACT_APP_WS_URL=ws://localhost:8000
+      - GENERATE_SOURCEMAP=true
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    networks:
+      - trading_network
+    depends_on:
+      - backend
+    restart: unless-stopped
+    command: npm start
+
+  # NGINX reverse proxy (optional for production)
+  nginx:
+    image: nginx:alpine
+    container_name: jware_nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./nginx/ssl:/etc/nginx/ssl
+    networks:
+      - trading_network
+    depends_on:
+      - frontend
+      - backend
+    restart: unless-stopped
+    profiles:
+      - production
+
+volumes:
+  timescale_data:
+    driver: local
+  redis_data:
+    driver: local
+  backend_cache:
+    driver: local
+
+networks:
+  trading_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
