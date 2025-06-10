@@ -1,18 +1,172 @@
 """
-Basic API routes for the trading system.
+API routes for the trading system.
 """
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, Depends, status
+from fastapi.responses import JSONResponse
+from typing import List, Dict, Any
+import structlog
 
-# Create the main API router
+from app.core.database import get_db, db_manager
+from app.core.auth import get_current_user_id, get_optional_user_id
+from app.services.websocket_manager import WebSocketManager
+from app.api.auth import router as auth_router
+
+logger = structlog.get_logger()
+
+# Create main router
 api_router = APIRouter()
+
+# Include authentication routes
+api_router.include_router(auth_router)
+
+# WebSocket manager instance
+ws_manager = WebSocketManager()
+
 
 @api_router.get("/")
 async def root():
-    """Root API endpoint."""
-    return {"message": "Jware Trader 7 API", "status": "running"}
+    """Root endpoint."""
+    return {"message": "Jware Trader 7 API", "status": "running", "version": "1.0.0"}
+
 
 @api_router.get("/health")
-async def health():
+async def health_check():
     """Health check endpoint."""
-    return {"status": "healthy", "service": "trading-api"}
+    try:
+        # Check database connection
+        db_healthy = await db_manager.health_check()
+        
+        return {
+            "status": "healthy" if db_healthy else "unhealthy",
+            "services": {
+                "database": "healthy" if db_healthy else "unhealthy",
+                "api": "healthy",
+                "authentication": "healthy"
+            }
+        }
+    except Exception as e:
+        logger.error(f"Health check failed: {e}")
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "status": "unhealthy",
+                "error": str(e)
+            }
+        )
+
+
+@api_router.get("/market-data/symbols")
+async def get_available_symbols(user_id: str = Depends(get_optional_user_id)):
+    """Get list of available trading symbols."""
+    # TODO: Implement actual symbol fetching from database
+    symbols = ["AAPL", "GOOGL", "MSFT", "TSLA", "AMZN", "NVDA", "META"]
+    
+    response = {"symbols": symbols}
+    if user_id:
+        response["user_context"] = True
+    
+    return response
+
+
+@api_router.get("/strategies")
+async def get_strategies(user_id: str = Depends(get_current_user_id)):
+    """Get list of trading strategies (requires authentication)."""
+    # TODO: Implement actual strategy fetching from database
+    strategies = [
+        {
+            "id": "1",
+            "name": "Moving Average Crossover",
+            "description": "Simple moving average crossover strategy",
+            "is_active": False,
+            "user_id": user_id
+        },
+        {
+            "id": "2", 
+            "name": "RSI Oversold/Overbought",
+            "description": "RSI-based mean reversion strategy",
+            "is_active": False,
+            "user_id": user_id
+        }
+    ]
+    return {"strategies": strategies, "user_id": user_id}
+
+
+@api_router.get("/backtest-results")
+async def get_backtest_results(user_id: str = Depends(get_current_user_id)):
+    """Get backtest results (requires authentication)."""
+    # TODO: Implement actual backtest results fetching from database
+    results = [
+        {
+            "id": "1",
+            "strategy_name": "Moving Average Crossover",
+            "total_return": 0.15,
+            "sharpe_ratio": 1.2,
+            "max_drawdown": -0.08,
+            "start_date": "2023-01-01",
+            "end_date": "2023-12-31",
+            "user_id": user_id
+        }
+    ]
+    return {"results": results, "user_id": user_id}
+
+
+@api_router.post("/strategies/{strategy_id}/start")
+async def start_strategy(strategy_id: str, user_id: str = Depends(get_current_user_id)):
+    """Start a trading strategy (requires authentication)."""
+    # TODO: Implement actual strategy starting logic
+    return {
+        "message": f"Strategy {strategy_id} started by user {user_id}", 
+        "status": "active",
+        "user_id": user_id
+    }
+
+
+@api_router.post("/strategies/{strategy_id}/stop")
+async def stop_strategy(strategy_id: str, user_id: str = Depends(get_current_user_id)):
+    """Stop a trading strategy (requires authentication)."""
+    # TODO: Implement actual strategy stopping logic
+    return {
+        "message": f"Strategy {strategy_id} stopped by user {user_id}", 
+        "status": "inactive",
+        "user_id": user_id
+    }
+
+
+@api_router.get("/trades")
+async def get_trades(user_id: str = Depends(get_current_user_id)):
+    """Get user trades (requires authentication)."""
+    # TODO: Implement actual trade fetching from database
+    trades = [
+        {
+            "id": "1",
+            "symbol": "AAPL",
+            "side": "buy",
+            "quantity": 100,
+            "entry_price": 150.00,
+            "entry_time": "2023-12-01T10:00:00Z",
+            "status": "open",
+            "user_id": user_id
+        }
+    ]
+    return {"trades": trades, "user_id": user_id}
+
+
+@api_router.get("/portfolio")
+async def get_portfolio(user_id: str = Depends(get_current_user_id)):
+    """Get user portfolio (requires authentication)."""
+    # TODO: Implement actual portfolio fetching from database
+    portfolio = {
+        "total_value": 10000.00,
+        "cash": 5000.00,
+        "positions": [
+            {
+                "symbol": "AAPL",
+                "quantity": 100,
+                "market_value": 15000.00,
+                "unrealized_pnl": 500.00
+            }
+        ],
+        "user_id": user_id
+    }
+    return portfolio

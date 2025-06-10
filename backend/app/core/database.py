@@ -3,7 +3,6 @@ Database configuration and session management for PostgreSQL/TimescaleDB.
 """
 
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
-from sqlalchemy.orm import declarative_base
 from sqlalchemy.pool import NullPool
 import structlog
 
@@ -29,9 +28,6 @@ AsyncSessionLocal = async_sessionmaker(
     autoflush=False,
 )
 
-# Create declarative base
-Base = declarative_base()
-
 
 async def init_db() -> None:
     """Initialize database connection and create tables if needed."""
@@ -40,14 +36,15 @@ async def init_db() -> None:
         async with engine.begin() as conn:
             # Import all models to ensure they are registered
             from app.models import (
-                market_data,
-                strategies, 
-                trades,
-                backtest_results,
-                indicators,
-                analyst_data,
-                sentiment_data,
-                user_sessions
+                MarketData,
+                Strategy,
+                Trade,
+                BacktestResult,
+                Indicator,
+                AnalystData,
+                SentimentData,
+                UserSession,
+                Base
             )
             
             # Create tables (in development only - use Alembic in production)

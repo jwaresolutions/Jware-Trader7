@@ -58,8 +58,71 @@ class Settings(BaseSettings):
     # Rate Limiting
     RATE_LIMIT_PER_MINUTE: int = Field(default=60)
     
-    # Caching
-    CACHE_TTL: int = Field(default=300)  # 5 minutes
+    # Enhanced Caching Configuration
+    CACHE_TTL: int = Field(default=300)  # 5 minutes - default TTL
+    
+    # Cache TTL Settings (in seconds)
+    CACHE_TTL_MARKET_DATA: int = Field(default=30)  # Real-time market data
+    CACHE_TTL_HISTORICAL_DATA: int = Field(default=3600)  # 1 hour for historical data
+    CACHE_TTL_QUALITY_METRICS: int = Field(default=300)  # 5 minutes for quality metrics
+    CACHE_TTL_PROVIDER_RESPONSES: int = Field(default=120)  # 2 minutes for API responses
+    CACHE_TTL_USER_DATA: int = Field(default=900)  # 15 minutes for user data
+    CACHE_TTL_CONFIGURATION: int = Field(default=1800)  # 30 minutes for config data
+    
+    # Cache Strategy Settings
+    CACHE_ENABLED: bool = Field(default=True)
+    CACHE_COMPRESSION_ENABLED: bool = Field(default=True)
+    CACHE_COMPRESSION_THRESHOLD: int = Field(default=1024)  # Compress data > 1KB
+    
+    # Cache Warming Settings
+    CACHE_WARMING_ENABLED: bool = Field(default=True)
+    CACHE_WARMING_POPULAR_SYMBOLS: List[str] = Field(
+        default=["AAPL", "GOOGL", "MSFT", "TSLA", "AMZN", "NVDA", "META", "SPY", "QQQ"]
+    )
+    CACHE_WARMING_BATCH_SIZE: int = Field(default=50)
+    CACHE_WARMING_INTERVAL_MINUTES: int = Field(default=15)
+    
+    # Cache Clustering & High Availability
+    REDIS_CLUSTER_ENABLED: bool = Field(default=False)
+    REDIS_CLUSTER_NODES: List[str] = Field(default=[])
+    REDIS_SENTINEL_ENABLED: bool = Field(default=False)
+    REDIS_SENTINEL_HOSTS: List[str] = Field(default=[])
+    REDIS_SENTINEL_SERVICE_NAME: str = Field(default="mymaster")
+    
+    # Cache Performance Settings
+    CACHE_MAX_CONNECTIONS: int = Field(default=50)
+    CACHE_CONNECTION_POOL_SIZE: int = Field(default=20)
+    CACHE_HEALTH_CHECK_INTERVAL: int = Field(default=30)
+    
+    # Cache Statistics & Monitoring
+    CACHE_STATISTICS_ENABLED: bool = Field(default=True)
+    CACHE_STATISTICS_RETENTION_HOURS: int = Field(default=24)
+    CACHE_HIT_RATIO_THRESHOLD: float = Field(default=0.7)  # Alert if hit ratio < 70%
+    
+    # Historical Data Backfill
+    BACKFILL_BATCH_SIZE: int = Field(default=1000)
+    BACKFILL_RATE_LIMIT_DELAY: float = Field(default=0.1)
+    BACKFILL_MAX_RETRIES: int = Field(default=3)
+    BACKFILL_RETRY_DELAY: float = Field(default=1.0)
+    BACKFILL_DEFAULT_PROVIDERS: List[str] = Field(default=["alpaca", "polygon"])
+    
+    # Data Quality
+    DATA_QUALITY_ENABLED: bool = Field(default=True)
+    DATA_QUALITY_REALTIME_VALIDATION: bool = Field(default=True)
+    DATA_QUALITY_ANOMALY_DETECTION: bool = Field(default=True)
+    DATA_QUALITY_MIN_OVERALL_SCORE: float = Field(default=0.80)
+    DATA_QUALITY_CACHE_TTL: int = Field(default=300)  # 5 minutes
+    
+    # Anomaly Detection
+    ANOMALY_PRICE_ZSCORE_THRESHOLD: float = Field(default=3.0)
+    ANOMALY_VOLUME_ZSCORE_THRESHOLD: float = Field(default=3.0)
+    ANOMALY_MIN_CONFIDENCE: float = Field(default=0.7)
+    ANOMALY_CONTEXT_WINDOW_DAYS: int = Field(default=30)
+    
+    # Quality Alerts
+    QUALITY_ALERTS_ENABLED: bool = Field(default=True)
+    QUALITY_ALERT_WEBHOOK_URL: str = Field(default="")
+    QUALITY_ALERT_EMAIL_RECIPIENTS: List[str] = Field(default=[])
     
     # WebSocket
     WS_HEARTBEAT_INTERVAL: int = Field(default=30)  # seconds

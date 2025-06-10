@@ -215,6 +215,64 @@ class RedisManager:
 redis_manager = RedisManager()
 
 
+class EnhancedRedisManager(RedisManager):
+    """Enhanced Redis manager with clustering and advanced features."""
+    
+    def __init__(self):
+        super().__init__()
+        self.cluster_client = None
+        self.sentinel_client = None
+    
+    async def initialize_cluster(self):
+        """Initialize Redis cluster if enabled."""
+        if not settings.REDIS_CLUSTER_ENABLED:
+            return
+        
+        try:
+            import redis.asyncio as redis
+            from redis.asyncio.cluster import RedisCluster
+            
+            startup_nodes = [
+                {"host": node.split(':')[0], "port": int(node.split(':')[1])}
+                for node in settings.REDIS_CLUSTER_NODES
+            ]
+            
+            self.cluster_client = RedisCluster(
+                startup_nodes=startup_nodes,
+                decode_responses=True,
+                socket_keepalive=True,
+                socket_keepalive_options={},
+                max_connections=settings.CACHE_MAX_CONNECTIONS
+            )
+            
+            await self.cluster_client.ping()
+            logger.info("Redis cluster initialized successfully")
+            
+        except Exception as e:
+            logger.error(f"Failed to initialize Redis cluster: {e}")
+            raise
+    
+    async def get_memory_usage(self) -> dict:
+        """Get Redis memory usage statistics."""
+        try:
+            info = await self.redis.info('memory')
+            
+            return {
+                "used_memory": info.get("used_memory", 0),
+                "used_memory_human": info.get("used_memory_human", "0B"),
+                "used_memory_rss": info.get("used_memory_rss", 0),
+                "used_memory_peak": info.get("used_memory_peak", 0),
+                "maxmemory": info.get("maxmemory", 0)
+            }
+        except Exception as e:
+            logger.error(f"Failed to get memory usage: {e}")
+            return {}
+
+
+# Enhanced Redis manager instance
+enhanced_redis_manager = EnhancedRedisManager()
+
+
 class CacheKeys:
     """Constants for Redis cache keys."""
     

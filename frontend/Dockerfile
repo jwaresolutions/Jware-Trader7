@@ -9,8 +9,10 @@ RUN apk add --no-cache git
 # Copy package files first for better caching
 COPY package*.json ./
 
-# Install dependencies
-RUN npm ci --only=production=false
+# Clear npm cache and install dependencies with force to resolve conflicts
+RUN npm cache clean --force && \
+    npm install --legacy-peer-deps --force && \
+    npm ls ajv || npm install ajv@^8.12.0 --save-dev --legacy-peer-deps
 
 # Copy source code
 COPY . .
@@ -23,7 +25,7 @@ EXPOSE 3000
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:3000 || exit 1
+    CMD wget --quiet --spider http://0.0.0.0:3000 || exit 1
 
 # Start development server
 CMD ["npm", "start"]

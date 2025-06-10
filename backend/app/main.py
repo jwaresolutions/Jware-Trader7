@@ -11,9 +11,11 @@ import structlog
 from app.core.config import settings
 from app.core.database import init_db, close_db
 from app.core.redis import init_redis, close_redis
+from app.core.auth import AuthMiddleware
 from app.api.routes import api_router
 from app.services.websocket_manager import WebSocketManager
 from app.services.market_data_service import MarketDataService
+from app.services.historical_backfill import get_backfill_service
 
 # Initialize structured logging
 structlog.configure(
@@ -54,6 +56,37 @@ async def lifespan(app: FastAPI):
     # Initialize market data service
     market_data_service = MarketDataService()
     app.state.market_data_service = market_data_service
+    
+    # Initialize backfill service
+    backfill_service = get_backfill_service()
+    app.state.backfill_service = backfill_service
+    
+    # Initialize providers for backfill service if API keys are available
+    try:
+        provider_configs = {}
+        
+        if settings.ALPACA_API_KEY and settings.ALPACA_SECRET_KEY:
+            from app.services.data_provider_factory import ProviderType
+            provider_configs[ProviderType.ALPACA] = {
+                'api_key': settings.ALPACA_API_KEY,
+                'secret_key': settings.ALPACA_SECRET_KEY,
+                'paper': settings.DEFAULT_PAPER_TRADING
+            }
+        
+        if settings.POLYGON_API_KEY:
+            from app.services.data_provider_factory import ProviderType
+            provider_configs[ProviderType.POLYGON] = {
+                'api_key': settings.POLYGON_API_KEY
+            }
+        
+        if provider_configs:
+            await backfill_service.initialize_providers(provider_configs)
+            logger.info(f"Backfill service initialized with {len(provider_configs)} providers")
+        else:
+            logger.warning("No data provider API keys found, backfill service not fully initialized")
+    
+    except Exception as e:
+        logger.warning(f"Failed to initialize backfill service providers: {e}")
     
     # Start background tasks if needed
     if settings.ENVIRONMENT == "production":
@@ -96,6 +129,9 @@ app.add_middleware(
 )
 
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+# Add authentication middleware
+app.add_middleware(AuthMiddleware)
 
 # Include API routes
 app.include_router(api_router, prefix="/api/v1")
