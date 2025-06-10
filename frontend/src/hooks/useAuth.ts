@@ -1,0 +1,18 @@
+import { useSelector } from 'react-redux';
+import { RootState } from '../store/store';
+
+export const useAuth = () => {
+  const { user, isAuthenticated, isLoading, error } = useSelector(
+    (state: RootState) => state.auth
+  );
+
+  return {
+    user,
+    isAuthenticated,
+    isLoading,
+    error,
+    isLoggedIn: isAuthenticated && user !== null,
+  };
+};
+
+export default useAuth;
