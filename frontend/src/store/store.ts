@@ -199,12 +199,151 @@ const uiSlice = createSlice({
   },
 });
 
+// Strategy slice
+const strategySlice = createSlice({
+  name: 'strategy',
+  initialState: {
+    strategies: [] as any[],
+    currentStrategy: null as any,
+    isBuilderOpen: false,
+    selectedConditionId: null as string | null,
+    draggedCondition: null as any,
+    availableIndicators: ['SMA', 'EMA', 'RSI', 'MACD', 'Bollinger Bands', 'Stochastic', 'ATR', 'OBV'],
+    availableOperators: [
+      { type: 'greater_than', label: '>' },
+      { type: 'less_than', label: '<' },
+      { type: 'equals', label: '=' },
+      { type: 'crosses_above', label: 'crosses above' },
+      { type: 'crosses_below', label: 'crosses below' }
+    ]
+  },
+  reducers: {
+    openStrategyBuilder: (state) => {
+      state.isBuilderOpen = true;
+    },
+    closeStrategyBuilder: (state) => {
+      state.isBuilderOpen = false;
+      state.currentStrategy = null;
+      state.selectedConditionId = null;
+    },
+    createNewStrategy: (state, action) => {
+      const newStrategy = {
+        id: `strategy_${Date.now()}`,
+        name: action.payload.name,
+        description: action.payload.description,
+        buyConditions: [],
+        sellConditions: [],
+        riskManagement: {
+          stopLossType: 'percentage',
+          stopLossValue: 2,
+          takeProfitType: 'ratio',
+          takeProfitValue: 2,
+          positionSizeType: 'percentage',
+          positionSizeValue: 5,
+          maxPositions: 3
+        },
+        timeframe: '1h',
+        symbols: ['AAPL'],
+        isActive: false,
+        created: new Date().toISOString(),
+        lastModified: new Date().toISOString()
+      };
+      state.strategies.push(newStrategy);
+      state.currentStrategy = newStrategy;
+    },
+    loadStrategy: (state, action) => {
+      const strategy = state.strategies.find((s: any) => s.id === action.payload);
+      if (strategy) {
+        state.currentStrategy = { ...strategy };
+      }
+    },
+    updateStrategyBasics: (state, action) => {
+      if (state.currentStrategy) {
+        Object.assign(state.currentStrategy, action.payload);
+        state.currentStrategy.lastModified = new Date().toISOString();
+      }
+    },
+    addBuyCondition: (state, action) => {
+      if (state.currentStrategy) {
+        state.currentStrategy.buyConditions.push(action.payload);
+        state.currentStrategy.lastModified = new Date().toISOString();
+      }
+    },
+    addSellCondition: (state, action) => {
+      if (state.currentStrategy) {
+        state.currentStrategy.sellConditions.push(action.payload);
+        state.currentStrategy.lastModified = new Date().toISOString();
+      }
+    },
+    updateCondition: (state, action) => {
+      if (state.currentStrategy) {
+        const conditions = action.payload.conditionType === 'buy'
+          ? state.currentStrategy.buyConditions
+          : state.currentStrategy.sellConditions;
+        
+        const index = conditions.findIndex((c: any) => c.id === action.payload.conditionId);
+        if (index !== -1) {
+          Object.assign(conditions[index], action.payload.updates);
+          state.currentStrategy.lastModified = new Date().toISOString();
+        }
+      }
+    },
+    removeCondition: (state, action) => {
+      if (state.currentStrategy) {
+        if (action.payload.conditionType === 'buy') {
+          state.currentStrategy.buyConditions = state.currentStrategy.buyConditions
+            .filter((c: any) => c.id !== action.payload.conditionId);
+        } else {
+          state.currentStrategy.sellConditions = state.currentStrategy.sellConditions
+            .filter((c: any) => c.id !== action.payload.conditionId);
+        }
+        state.currentStrategy.lastModified = new Date().toISOString();
+      }
+    },
+    updateRiskManagement: (state, action) => {
+      if (state.currentStrategy) {
+        Object.assign(state.currentStrategy.riskManagement, action.payload);
+        state.currentStrategy.lastModified = new Date().toISOString();
+      }
+    },
+    saveStrategy: (state) => {
+      if (state.currentStrategy) {
+        const index = state.strategies.findIndex((s: any) => s.id === state.currentStrategy!.id);
+        if (index !== -1) {
+          state.strategies[index] = { ...state.currentStrategy };
+        }
+        state.currentStrategy.lastModified = new Date().toISOString();
+      }
+    },
+    deleteStrategy: (state, action) => {
+      state.strategies = state.strategies.filter((s: any) => s.id !== action.payload);
+      if (state.currentStrategy?.id === action.payload) {
+        state.currentStrategy = null;
+      }
+    },
+    toggleStrategyActive: (state, action) => {
+      const strategy = state.strategies.find((s: any) => s.id === action.payload);
+      if (strategy) {
+        strategy.isActive = !strategy.isActive;
+        strategy.lastModified = new Date().toISOString();
+      }
+    },
+    setSelectedCondition: (state, action) => {
+      state.selectedConditionId = action.payload;
+    },
+    setDraggedCondition: (state, action) => {
+      state.draggedCondition = action.payload;
+    }
+  }
+});
+
 export const store = configureStore({
   reducer: {
     auth: authSlice.reducer,
     marketData: marketDataSlice.reducer,
     trading: tradingSlice.reducer,
     ui: uiSlice.reducer,
+    strategy: strategySlice.reducer,
   },
 });
 
@@ -216,3 +355,4 @@ export const authActions = authSlice.actions;
 export const marketDataActions = marketDataSlice.actions;
 export const tradingActions = tradingSlice.actions;
 export const uiActions = uiSlice.actions;
+export const strategyActions = strategySlice.actions;

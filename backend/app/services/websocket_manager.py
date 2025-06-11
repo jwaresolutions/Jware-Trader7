@@ -2,7 +2,7 @@
 WebSocket connection manager for real-time data streaming.
 """
 
-from typing import Dict, Set, List
+from typing import Dict, Set, List, Any
 import json
 import structlog
 
@@ -12,7 +12,8 @@ class WebSocketManager:
     """Manages WebSocket connections and subscriptions."""
     
     def __init__(self):
-        self.active_connections: Dict[str, any] = {}
+        self.active_connections: Dict[str, Any] = {}
+        self.socketio_connections: Dict[str, Any] = {}  # Socket.IO connections
         self.subscriptions: Dict[str, Set[str]] = {}  # client_id -> set of symbols
     
     async def connect(self, websocket, client_id: str):
@@ -81,3 +82,23 @@ class WebSocketManager:
         # Clean up disconnected clients
         for client_id in disconnected_clients:
             await self.disconnect(client_id)
+    
+    async def connect_socketio(self, sid: str):
+        """Connect a Socket.IO client."""
+        try:
+            self.socketio_connections[sid] = True
+            self.subscriptions[sid] = set()
+            logger.info(f"Socket.IO client connected: {sid}")
+        except Exception as e:
+            logger.error(f"Failed to connect Socket.IO client {sid}: {e}")
+    
+    async def disconnect_socketio(self, sid: str):
+        """Disconnect a Socket.IO client."""
+        try:
+            if sid in self.socketio_connections:
+                del self.socketio_connections[sid]
+            if sid in self.subscriptions:
+                del self.subscriptions[sid]
+            logger.info(f"Socket.IO client disconnected: {sid}")
+        except Exception as e:
+            logger.error(f"Error disconnecting Socket.IO client {sid}: {e}")

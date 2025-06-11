@@ -26,7 +26,7 @@ from sqlalchemy import select, and_, func, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core.database import AsyncSessionLocal
-from ..core.redis import get_redis_client
+from ..core.redis import get_redis
 from ..models.market_data import MarketData
 from ..models.data_quality import (
     AnomalyDetection, AnomalyType, QualitySeverity, AnomalyModel
@@ -102,7 +102,7 @@ class AnomalyDetectionService:
     
     async def initialize(self):
         """Initialize the anomaly detection service."""
-        self.redis_client = await get_redis_client()
+        self.redis_client = get_redis()
         logger.info("Anomaly detection service initialized")
     
     async def detect_anomalies(

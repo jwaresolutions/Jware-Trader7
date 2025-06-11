@@ -59,14 +59,100 @@ async def health_check():
 @api_router.get("/market-data/symbols")
 async def get_available_symbols(user_id: str = Depends(get_optional_user_id)):
     """Get list of available trading symbols."""
-    # TODO: Implement actual symbol fetching from database
-    symbols = ["AAPL", "GOOGL", "MSFT", "TSLA", "AMZN", "NVDA", "META"]
+    symbols = [
+        "AAPL", "GOOGL", "MSFT", "TSLA", "AMZN", "NVDA", "META",
+        "NFLX", "AMD", "INTC", "CRM", "ADBE", "PYPL", "ZOOM", "SQ"
+    ]
     
-    response = {"symbols": symbols}
+    response = {"symbols": symbols, "count": len(symbols)}
     if user_id:
         response["user_context"] = True
     
     return response
+
+
+@api_router.get("/market-data/quote/{symbol}")
+async def get_symbol_quote(symbol: str, user_id: str = Depends(get_optional_user_id)):
+    """Get current quote for a symbol."""
+    import random
+    from datetime import datetime
+    
+    # Generate realistic mock data based on symbol
+    base_price = 100 + (hash(symbol) % 200)
+    current_price = base_price + random.uniform(-10, 10)
+    change = random.uniform(-5, 5)
+    
+    quote = {
+        "symbol": symbol.upper(),
+        "price": round(current_price, 2),
+        "change": round(change, 2),
+        "changePercent": round((change / current_price) * 100, 2),
+        "volume": random.randint(1000000, 10000000),
+        "high": round(current_price + random.uniform(0, 5), 2),
+        "low": round(current_price - random.uniform(0, 5), 2),
+        "open": round(current_price + random.uniform(-2, 2), 2),
+        "timestamp": datetime.utcnow().isoformat() + "Z"
+    }
+    
+    return quote
+
+
+@api_router.get("/market-data/bars/{symbol}")
+async def get_symbol_bars(
+    symbol: str,
+    timeframe: str = "1h",
+    limit: int = 100,
+    user_id: str = Depends(get_optional_user_id)
+):
+    """Get historical bar data for a symbol."""
+    import random
+    from datetime import datetime, timedelta
+    
+    # Generate mock OHLCV data
+    bars = []
+    base_price = 100 + (hash(symbol) % 200)
+    current_time = datetime.utcnow()
+    
+    # Calculate time interval based on timeframe
+    intervals = {
+        "1m": timedelta(minutes=1),
+        "5m": timedelta(minutes=5),
+        "15m": timedelta(minutes=15),
+        "30m": timedelta(minutes=30),
+        "1h": timedelta(hours=1),
+        "4h": timedelta(hours=4),
+        "1d": timedelta(days=1)
+    }
+    
+    interval = intervals.get(timeframe, timedelta(hours=1))
+    
+    for i in range(limit):
+        timestamp = current_time - (interval * (limit - i))
+        
+        # Generate realistic OHLCV
+        open_price = base_price + random.uniform(-10, 10)
+        close_price = open_price + random.uniform(-5, 5)
+        high_price = max(open_price, close_price) + random.uniform(0, 3)
+        low_price = min(open_price, close_price) - random.uniform(0, 3)
+        volume = random.randint(100000, 1000000)
+        
+        bars.append({
+            "timestamp": int(timestamp.timestamp()),
+            "open": round(open_price, 2),
+            "high": round(high_price, 2),
+            "low": round(low_price, 2),
+            "close": round(close_price, 2),
+            "volume": volume
+        })
+        
+        base_price = close_price  # Use close as next base
+    
+    return {
+        "symbol": symbol.upper(),
+        "timeframe": timeframe,
+        "bars": bars,
+        "count": len(bars)
+    }
 
 
 @api_router.get("/strategies")

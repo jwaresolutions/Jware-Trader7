@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert
 
 from ..core.database import AsyncSessionLocal
-from ..core.redis import get_redis_client
+from ..core.redis import get_redis
 from ..core.config import settings
 from ..models.market_data import MarketData, BarModel
 from ..models.data_quality import (
@@ -84,7 +84,7 @@ class DataQualityService:
     
     async def initialize(self):
         """Initialize the data quality service."""
-        self.redis_client = await get_redis_client()
+        self.redis_client = get_redis()
         self.anomaly_service = get_anomaly_detection_service()
         await self.anomaly_service.initialize()
         

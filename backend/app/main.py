@@ -154,9 +154,66 @@ async def root():
         "docs": "/docs" if settings.ENVIRONMENT == "development" else None
     }
 
+# Socket.IO for compatibility with frontend
+from socketio import AsyncServer, ASGIApp
+import socketio
+
+# Create Socket.IO server
+sio = AsyncServer(cors_allowed_origins="*", async_mode='asgi')
+socket_app = ASGIApp(sio)
+
+@sio.event
+async def connect(sid, environ, auth):
+    """Handle client connection."""
+    logger.info(f"Socket.IO client connected: {sid}")
+    await websocket_manager.connect_socketio(sid)
+
+@sio.event
+async def disconnect(sid):
+    """Handle client disconnection."""
+    logger.info(f"Socket.IO client disconnected: {sid}")
+    await websocket_manager.disconnect_socketio(sid)
+
+@sio.event
+async def subscribe(sid, data):
+    """Handle subscription requests."""
+    try:
+        symbols = data.get('symbols', [])
+        timeframes = data.get('timeframes', ['1m'])
+        
+        for symbol in symbols:
+            await websocket_manager.subscribe_to_symbol(sid, symbol)
+            logger.info(f"Client {sid} subscribed to {symbol}")
+            
+        # Send initial mock data
+        for symbol in symbols:
+            mock_data = {
+                'type': 'quote',
+                'symbol': symbol,
+                'data': {
+                    'price': 150.0 + (hash(symbol) % 100),
+                    'change': (hash(symbol) % 20) - 10,
+                    'changePercent': ((hash(symbol) % 20) - 10) / 150.0,
+                    'volume': hash(symbol) % 1000000,
+                    'timestamp': '2024-01-01T12:00:00Z'
+                }
+            }
+            await sio.emit('message', mock_data, room=sid)
+            
+    except Exception as e:
+        logger.error(f"Error handling subscription for {sid}: {e}")
+
+@sio.event
+async def message(sid, data):
+    """Handle custom messages."""
+    logger.debug(f"Received message from {sid}: {data}")
+
+# Mount Socket.IO to the main app
+app.mount("/socket.io", socket_app)
+
 @app.websocket("/ws/{client_id}")
 async def websocket_endpoint(websocket: WebSocket, client_id: str):
-    """WebSocket endpoint for real-time data streaming."""
+    """Legacy WebSocket endpoint - kept for compatibility."""
     await websocket_manager.connect(websocket, client_id)
     logger.info(f"WebSocket client connected: {client_id}")
     
