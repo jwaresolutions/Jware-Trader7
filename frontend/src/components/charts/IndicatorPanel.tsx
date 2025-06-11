@@ -24,26 +24,10 @@ import {
   Refresh
 } from '@mui/icons-material';
 import { IndicatorConfig } from '../../services/technicalIndicators';
+import { IndicatorSettings, AllIndicatorSettings } from '../../types/chart';
 
-export interface IndicatorSettings {
-  enabled: boolean;
-  config: IndicatorConfig;
-  color?: string;
-  lineWidth?: number;
-}
-
-export interface AllIndicatorSettings {
-  sma20: IndicatorSettings;
-  sma50: IndicatorSettings;
-  ema12: IndicatorSettings;
-  ema26: IndicatorSettings;
-  rsi: IndicatorSettings;
-  macd: IndicatorSettings;
-  bollingerBands: IndicatorSettings;
-  stochastic: IndicatorSettings;
-  atr: IndicatorSettings;
-  obv: IndicatorSettings;
-}
+// Re-export for backward compatibility
+export type { IndicatorSettings, AllIndicatorSettings };
 
 interface IndicatorPanelProps {
   indicators: AllIndicatorSettings;

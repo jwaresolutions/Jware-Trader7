@@ -1,7 +1,14 @@
 import { useState, useCallback, useMemo } from 'react';
 import TechnicalIndicatorsService, { IndicatorConfig } from '../services/technicalIndicators';
-import { AllIndicatorSettings, IndicatorSettings } from '../components/charts/IndicatorPanel';
-import { ChartDataPoint } from '../components/charts/TradingChart';
+import {
+  ChartDataPoint,
+  IndicatorSettings,
+  AllIndicatorSettings,
+  CalculatedIndicators
+} from '../types/chart';
+
+// Re-export types for backward compatibility
+export type { ChartDataPoint, IndicatorSettings, AllIndicatorSettings, CalculatedIndicators };
 
 const defaultIndicatorSettings: AllIndicatorSettings = {
   sma20: {
@@ -66,18 +73,6 @@ const defaultIndicatorSettings: AllIndicatorSettings = {
   }
 };
 
-export interface CalculatedIndicators {
-  sma20: Array<{ time: number; value: number }>;
-  sma50: Array<{ time: number; value: number }>;
-  ema12: Array<{ time: number; value: number }>;
-  ema26: Array<{ time: number; value: number }>;
-  rsi: Array<{ time: number; value: number }>;
-  macd: Array<{ time: number; MACD: number; signal: number; histogram: number }>;
-  bollingerBands: Array<{ time: number; upper: number; middle: number; lower: number }>;
-  stochastic: Array<{ time: number; k: number; d: number }>;
-  atr: Array<{ time: number; value: number }>;
-  obv: Array<{ time: number; value: number }>;
-}
 
 export const useIndicators = (chartData: ChartDataPoint[]) => {
   const [indicatorSettings, setIndicatorSettings] = useState<AllIndicatorSettings>(

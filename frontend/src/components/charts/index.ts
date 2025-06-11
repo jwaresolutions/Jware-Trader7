@@ -7,9 +7,5 @@ export { default as SimpleChart } from './SimpleChart';
 export { default as IndicatorPanel } from './IndicatorPanel';
 export { PerformanceChart } from './PerformanceChart';
 
-export type { ChartDataPoint } from './TradingChart';
+export type { ChartDataPoint, IndicatorSettings, AllIndicatorSettings } from '../../types/chart';
 export type { Timeframe } from './TimeframeSelector';
-export type {
-  IndicatorSettings,
-  AllIndicatorSettings
-} from './IndicatorPanel';

@@ -13,17 +13,7 @@ import {
 } from 'lightweight-charts';
 import { Box, Paper, CircularProgress, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { CalculatedIndicators } from '../../hooks/useIndicators';
-import { AllIndicatorSettings } from './IndicatorPanel';
-
-export interface ChartDataPoint {
-  time: Time;
-  open: number;
-  high: number;
-  low: number;
-  close: number;
-  volume?: number;
-}
+import { CalculatedIndicators, AllIndicatorSettings, ChartDataPoint } from '../../types/chart';
 
 interface TradingChartProps {
   symbol: string;
@@ -36,6 +26,7 @@ interface TradingChartProps {
   indicators?: CalculatedIndicators;
   indicatorSettings?: AllIndicatorSettings;
 }
+
 
 const TradingChart: React.FC<TradingChartProps> = ({
   symbol,
