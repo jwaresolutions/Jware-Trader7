@@ -21,6 +21,7 @@ import {
   Settings as SettingsIcon,
   History as HistoryIcon,
   Notifications as NotificationsIcon,
+  PlayArrow as BacktestIcon,
 } from '@mui/icons-material';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -46,6 +47,7 @@ const menuItems: MenuItem[] = [
   { text: 'Trading', icon: <TrendingUpIcon />, path: '/trading' },
   { text: 'Charts', icon: <ChartIcon />, path: '/charts' },
   { text: 'Strategies', icon: <AssessmentIcon />, path: '/strategies' },
+  { text: 'Backtesting', icon: <BacktestIcon />, path: '/backtesting' },
   { text: 'History', icon: <HistoryIcon />, path: '/history' },
 ];
 

@@ -11,6 +11,7 @@ from app.core.database import get_db, db_manager
 from app.core.auth import get_current_user_id, get_optional_user_id
 from app.services.websocket_manager import WebSocketManager
 from app.api.auth import router as auth_router
+from app.api.backtesting import router as backtesting_router
 
 logger = structlog.get_logger()
 
@@ -19,6 +20,9 @@ api_router = APIRouter()
 
 # Include authentication routes
 api_router.include_router(auth_router)
+
+# Include backtesting routes
+api_router.include_router(backtesting_router)
 
 # WebSocket manager instance
 ws_manager = WebSocketManager()

@@ -15,3 +15,6 @@ export { default as ProtectedRoute } from './auth/ProtectedRoute';
 
 // Chart Components
 export * from './charts';
+
+// Backtesting Components
+export * from './backtesting';

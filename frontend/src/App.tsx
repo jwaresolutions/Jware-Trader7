@@ -16,6 +16,7 @@ import Portfolio from './pages/Portfolio.tsx';
 import Trading from './pages/Trading.tsx';
 import LoginPage from './pages/LoginPage.tsx';
 import Strategies from './pages/Strategies.tsx';
+import Backtesting from './pages/Backtesting.tsx';
 
 // Charts component - now implemented in Week 7
 const Charts = () => {
@@ -255,6 +256,17 @@ function App() {
               <ProtectedRoute>
                 <Layout>
                   <Strategies />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/backtesting"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <Backtesting />
                 </Layout>
               </ProtectedRoute>
             }
