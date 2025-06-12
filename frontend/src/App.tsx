@@ -19,7 +19,7 @@ import Strategies from './pages/Strategies.tsx';
 import Backtesting from './pages/Backtesting.tsx';
 
 // Import chart functionality
-const ActualChart = ({ symbol, timeframe, height = 400 }) => {
+const ActualChart = ({ symbol, timeframe, height = 400, indicators = [] }) => {
   const chartContainerRef = React.useRef<HTMLDivElement>(null);
   const chartRef = React.useRef<any>(null);
   
@@ -95,6 +95,19 @@ const ActualChart = ({ symbol, timeframe, height = 400 }) => {
       });
 
       candlestickSeries.setData(generateData);
+      
+      // Add indicators as line series
+      indicators.forEach((indicator, index) => {
+        if (indicator.enabled && indicator.data) {
+          const lineSeries = chart.addLineSeries({
+            color: indicator.color || ['#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#ffeaa7'][index % 5],
+            lineWidth: 2,
+            title: indicator.name,
+          });
+          lineSeries.setData(indicator.data);
+        }
+      });
+      
       chart.timeScale().fitContent();
       chartRef.current = chart;
       
@@ -160,10 +173,117 @@ const Charts = () => {
   const [selectedLayout, setSelectedLayout] = React.useState('single');
   const [selectedSymbol, setSelectedSymbol] = React.useState('AAPL');
   const [selectedTimeframe, setSelectedTimeframe] = React.useState('1h');
+  const [indicators, setIndicators] = React.useState<any[]>([]);
+  const [showIndicatorPanel, setShowIndicatorPanel] = React.useState(false);
   
   const symbols = selectedLayout === 'single' ? [selectedSymbol] :
                  selectedLayout === 'dual' ? [selectedSymbol, 'GOOGL'] :
                  ['AAPL', 'GOOGL', 'MSFT', 'TSLA'];
+
+  // Calculate indicator data for charts
+  const calculateIndicatorData = (chartData, indicatorType, period = 20) => {
+    if (chartData.length < period) return [];
+    
+    if (indicatorType === 'SMA') {
+      const smaData: any[] = [];
+      for (let i = period - 1; i < chartData.length; i++) {
+        const sum = chartData.slice(i - period + 1, i + 1)
+          .reduce((acc, point) => acc + point.close, 0);
+        const avg = sum / period;
+        smaData.push({
+          time: chartData[i].time,
+          value: Number(avg.toFixed(2)),
+        });
+      }
+      return smaData;
+    }
+    
+    if (indicatorType === 'EMA') {
+      const emaData: any[] = [];
+      const multiplier = 2 / (period + 1);
+      let ema = chartData.slice(0, period).reduce((sum, point) => sum + point.close, 0) / period;
+      
+      for (let i = period - 1; i < chartData.length; i++) {
+        if (i === period - 1) {
+          emaData.push({ time: chartData[i].time, value: Number(ema.toFixed(2)) });
+        } else {
+          ema = (chartData[i].close * multiplier) + (ema * (1 - multiplier));
+          emaData.push({ time: chartData[i].time, value: Number(ema.toFixed(2)) });
+        }
+      }
+      return emaData;
+    }
+    
+    // Mock data for other indicators
+    return chartData.slice(period - 1).map(point => ({
+      time: point.time,
+      value: point.close * (0.95 + Math.random() * 0.1),
+    }));
+  };
+
+  const availableIndicators = [
+    { id: 'sma20', name: 'SMA (20)', type: 'SMA', period: 20, color: '#ff6b6b' },
+    { id: 'sma50', name: 'SMA (50)', type: 'SMA', period: 50, color: '#4ecdc4' },
+    { id: 'ema12', name: 'EMA (12)', type: 'EMA', period: 12, color: '#45b7d1' },
+    { id: 'ema26', name: 'EMA (26)', type: 'EMA', period: 26, color: '#96ceb4' },
+    { id: 'rsi14', name: 'RSI (14)', type: 'RSI', period: 14, color: '#ffeaa7' },
+  ];
+
+  const addIndicator = (indicatorTemplate) => {
+    const newIndicator = {
+      ...indicatorTemplate,
+      enabled: true,
+      id: `${indicatorTemplate.type}_${Date.now()}`,
+    };
+    setIndicators(prev => [...prev, newIndicator]);
+  };
+
+  const removeIndicator = (indicatorId) => {
+    setIndicators(prev => prev.filter(ind => ind.id !== indicatorId));
+  };
+
+  const toggleIndicator = (indicatorId) => {
+    setIndicators(prev =>
+      prev.map(ind =>
+        ind.id === indicatorId ? { ...ind, enabled: !ind.enabled } : ind
+      )
+    );
+  };
+
+  // Generate chart data with indicators
+  const generateChartDataWithIndicators = (_symbol) => {
+    const data: any[] = [];
+    let currentPrice = 100 + Math.random() * 150;
+    const now = Date.now();
+    const dataPoints = 100;
+    const intervalMs = 60 * 60 * 1000;
+    
+    for (let i = dataPoints; i >= 0; i--) {
+      const timestamp = now - i * intervalMs;
+      const open = currentPrice;
+      const change = (Math.random() - 0.5) * 0.02 * 2;
+      const close = open * (1 + change);
+      const high = Math.max(open, close) * (1 + Math.random() * 0.01);
+      const low = Math.min(open, close) * (1 - Math.random() * 0.01);
+      
+      data.push({
+        time: Math.floor(timestamp / 1000),
+        open: Number(open.toFixed(2)),
+        high: Number(high.toFixed(2)),
+        low: Number(low.toFixed(2)),
+        close: Number(close.toFixed(2)),
+      });
+      currentPrice = close;
+    }
+
+    // Calculate indicators for this chart
+    const indicatorsWithData = indicators.map(indicator => ({
+      ...indicator,
+      data: calculateIndicatorData(data, indicator.type, indicator.period)
+    }));
+
+    return { chartData: data, indicators: indicatorsWithData };
+  };
   
   return (
     <div style={{ padding: '24px' }}>
@@ -251,37 +371,149 @@ const Charts = () => {
           </div>
           
           <div>
-            <button style={{
-              padding: '8px 16px',
-              backgroundColor: '#1976d2',
-              color: 'white',
-              border: 'none',
-              borderRadius: '4px',
-              cursor: 'pointer'
-            }}>
-              Indicators (3)
+            <button
+              onClick={() => setShowIndicatorPanel(!showIndicatorPanel)}
+              style={{
+                padding: '8px 16px',
+                backgroundColor: showIndicatorPanel ? '#1565c0' : '#1976d2',
+                color: 'white',
+                border: 'none',
+                borderRadius: '4px',
+                cursor: 'pointer'
+              }}
+            >
+              Indicators ({indicators.filter(i => i.enabled).length})
             </button>
           </div>
         </div>
       </div>
 
-      {/* Real Chart Display */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: selectedLayout === 'single' ? '1fr' :
-                            selectedLayout === 'dual' ? '1fr 1fr' : '1fr 1fr',
-        gridTemplateRows: selectedLayout === 'quad' ? '1fr 1fr' : '1fr',
-        gap: '16px',
-        minHeight: '500px'
-      }}>
-        {symbols.map((symbol, index) => (
-          <ActualChart
-            key={`${symbol}-${index}`}
-            symbol={symbol}
-            timeframe={selectedTimeframe}
-            height={selectedLayout === 'single' ? 500 : selectedLayout === 'dual' ? 400 : 300}
-          />
-        ))}
+      {/* Charts and Indicator Panel Container */}
+      <div style={{ display: 'flex', gap: '16px' }}>
+        {/* Real Chart Display */}
+        <div style={{
+          flex: showIndicatorPanel ? '1' : 'none',
+          width: showIndicatorPanel ? 'calc(100% - 320px)' : '100%',
+          display: 'grid',
+          gridTemplateColumns: selectedLayout === 'single' ? '1fr' :
+                              selectedLayout === 'dual' ? '1fr 1fr' : '1fr 1fr',
+          gridTemplateRows: selectedLayout === 'quad' ? '1fr 1fr' : '1fr',
+          gap: '16px',
+          minHeight: '500px'
+        }}>
+          {symbols.map((symbol, index) => {
+            const { indicators: chartIndicators } = generateChartDataWithIndicators(symbol);
+            return (
+              <ActualChart
+                key={`${symbol}-${index}-${indicators.length}`}
+                symbol={symbol}
+                timeframe={selectedTimeframe}
+                height={selectedLayout === 'single' ? 500 : selectedLayout === 'dual' ? 400 : 300}
+                indicators={chartIndicators}
+              />
+            );
+          })}
+        </div>
+
+        {/* Indicator Panel */}
+        {showIndicatorPanel && (
+          <div style={{
+            width: '300px',
+            backgroundColor: '#fff',
+            border: '1px solid #ddd',
+            borderRadius: '8px',
+            padding: '16px',
+            height: 'fit-content'
+          }}>
+            <h3 style={{ margin: '0 0 16px 0' }}>Technical Indicators</h3>
+            
+            <div style={{ marginBottom: '16px' }}>
+              <h4 style={{ margin: '0 0 8px 0', fontSize: '14px' }}>Add Indicators:</h4>
+              {availableIndicators.map(indicator => (
+                <button
+                  key={indicator.id}
+                  onClick={() => addIndicator(indicator)}
+                  disabled={indicators.some(ind => ind.type === indicator.type && ind.period === indicator.period)}
+                  style={{
+                    display: 'block',
+                    width: '100%',
+                    padding: '8px',
+                    margin: '4px 0',
+                    border: '1px solid #ddd',
+                    borderRadius: '4px',
+                    backgroundColor: indicators.some(ind => ind.type === indicator.type && ind.period === indicator.period) ? '#f5f5f5' : '#fff',
+                    cursor: indicators.some(ind => ind.type === indicator.type && ind.period === indicator.period) ? 'not-allowed' : 'pointer',
+                    fontSize: '12px'
+                  }}
+                >
+                  {indicator.name}
+                </button>
+              ))}
+            </div>
+
+            <div>
+              <h4 style={{ margin: '0 0 8px 0', fontSize: '14px' }}>Active Indicators:</h4>
+              {indicators.length === 0 ? (
+                <p style={{ color: '#666', fontSize: '12px', fontStyle: 'italic' }}>
+                  No indicators added yet
+                </p>
+              ) : (
+                indicators.map(indicator => (
+                  <div key={indicator.id} style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '8px',
+                    margin: '4px 0',
+                    border: '1px solid #ddd',
+                    borderRadius: '4px',
+                    backgroundColor: indicator.enabled ? '#f0f8ff' : '#f5f5f5'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div style={{
+                        width: '12px',
+                        height: '12px',
+                        backgroundColor: indicator.color,
+                        borderRadius: '50%'
+                      }}></div>
+                      <span style={{ fontSize: '12px' }}>{indicator.name}</span>
+                    </div>
+                    <div style={{ display: 'flex', gap: '4px' }}>
+                      <button
+                        onClick={() => toggleIndicator(indicator.id)}
+                        style={{
+                          padding: '2px 6px',
+                          border: 'none',
+                          borderRadius: '2px',
+                          backgroundColor: indicator.enabled ? '#4caf50' : '#999',
+                          color: 'white',
+                          fontSize: '10px',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {indicator.enabled ? 'ON' : 'OFF'}
+                      </button>
+                      <button
+                        onClick={() => removeIndicator(indicator.id)}
+                        style={{
+                          padding: '2px 6px',
+                          border: 'none',
+                          borderRadius: '2px',
+                          backgroundColor: '#f44336',
+                          color: 'white',
+                          fontSize: '10px',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
       </div>
       
       <div style={{
