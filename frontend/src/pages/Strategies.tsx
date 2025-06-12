@@ -148,7 +148,11 @@ const Strategies: React.FC = () => {
   };
 
   const handleEditStrategy = (strategyId: string) => {
-    alert(`Edit strategy: ${strategyId} - Advanced editing coming in next phase!`);
+    alert(`Edit strategy: ${strategyId} - Advanced editing will be available once Redux store is properly configured.`);
+  };
+
+  const handleOpenAdvancedBuilder = () => {
+    alert('Advanced Strategy Builder will be available once Redux store is properly configured.');
   };
 
   const handleToggleStrategy = (strategyId: string) => {
@@ -197,15 +201,25 @@ const Strategies: React.FC = () => {
             Create, manage, and monitor your automated trading strategies
           </Typography>
         </Box>
-        <Button
-          variant="contained"
-          color="primary"
-          startIcon={<AddIcon />}
-          onClick={handleOpenBuilder}
-          size="large"
-        >
-          Create New Strategy
-        </Button>
+        <Box sx={{ display: 'flex', gap: 2 }}>
+          <Button
+            variant="contained"
+            color="primary"
+            startIcon={<AddIcon />}
+            onClick={handleOpenBuilder}
+            size="large"
+          >
+            Quick Create
+          </Button>
+          <Button
+            variant="outlined"
+            color="primary"
+            onClick={handleOpenAdvancedBuilder}
+            size="large"
+          >
+            Advanced Builder
+          </Button>
+        </Box>
       </Box>
 
       {/* Week 9 Implementation Status */}
