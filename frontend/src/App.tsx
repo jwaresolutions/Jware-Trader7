@@ -18,11 +18,152 @@ import LoginPage from './pages/LoginPage.tsx';
 import Strategies from './pages/Strategies.tsx';
 import Backtesting from './pages/Backtesting.tsx';
 
+// Import chart functionality
+const ActualChart = ({ symbol, timeframe, height = 400 }) => {
+  const chartContainerRef = React.useRef<HTMLDivElement>(null);
+  const chartRef = React.useRef<any>(null);
+  
+  // Generate sample data
+  const generateData = React.useMemo(() => {
+    const data: any[] = [];
+    let currentPrice = 100 + Math.random() * 150;
+    const now = Date.now();
+    const dataPoints = 50;
+    const intervalMs = 60 * 60 * 1000; // 1 hour
+    
+    for (let i = dataPoints; i >= 0; i--) {
+      const timestamp = now - i * intervalMs;
+      const open = currentPrice;
+      const change = (Math.random() - 0.5) * 0.02 * 2;
+      const close = open * (1 + change);
+      const high = Math.max(open, close) * (1 + Math.random() * 0.01);
+      const low = Math.min(open, close) * (1 - Math.random() * 0.01);
+      
+      data.push({
+        time: Math.floor(timestamp / 1000),
+        open: Number(open.toFixed(2)),
+        high: Number(high.toFixed(2)),
+        low: Number(low.toFixed(2)),
+        close: Number(close.toFixed(2)),
+      });
+      currentPrice = close;
+    }
+    return data;
+  }, [symbol, timeframe]);
+  
+  React.useEffect(() => {
+    if (chartRef.current) {
+      chartRef.current.remove();
+      chartRef.current = null;
+    }
+    
+    if (!chartContainerRef.current || !generateData.length) return;
+    
+    let isMounted = true;
+    
+    import('lightweight-charts').then(({ createChart, ColorType }) => {
+      if (!isMounted || !chartContainerRef.current || chartRef.current) return;
+      
+      const chart = createChart(chartContainerRef.current, {
+        layout: {
+          background: { type: ColorType.Solid, color: '#ffffff' },
+          textColor: '#333',
+        },
+        width: chartContainerRef.current.clientWidth,
+        height: height - 50,
+        grid: {
+          vertLines: { color: '#e0e0e0' },
+          horzLines: { color: '#e0e0e0' },
+        },
+        rightPriceScale: {
+          borderColor: '#cccccc',
+        },
+        timeScale: {
+          borderColor: '#cccccc',
+          timeVisible: true,
+          secondsVisible: false,
+        },
+      });
+
+      const candlestickSeries = chart.addCandlestickSeries({
+        upColor: '#4caf50',
+        downColor: '#f44336',
+        borderDownColor: '#f44336',
+        borderUpColor: '#4caf50',
+        wickDownColor: '#f44336',
+        wickUpColor: '#4caf50',
+      });
+
+      candlestickSeries.setData(generateData);
+      chart.timeScale().fitContent();
+      chartRef.current = chart;
+      
+      const handleResize = () => {
+        if (chartContainerRef.current && chart) {
+          chart.applyOptions({
+            width: chartContainerRef.current.clientWidth,
+          });
+        }
+      };
+
+      window.addEventListener('resize', handleResize);
+
+    }).catch(error => {
+      console.error('Error importing lightweight-charts:', error);
+    });
+
+    return () => {
+      isMounted = false;
+      if (chartRef.current) {
+        chartRef.current.remove();
+        chartRef.current = null;
+      }
+    };
+  }, [generateData, height]);
+  
+  return (
+    <div style={{
+      border: '1px solid #ddd',
+      borderRadius: '8px',
+      padding: '8px',
+      backgroundColor: '#fff',
+      height: height
+    }}>
+      <div style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: '8px',
+        paddingBottom: '8px',
+        borderBottom: '1px solid #ddd'
+      }}>
+        <h3 style={{ margin: 0, fontSize: '14px' }}>{symbol} - {timeframe}</h3>
+        <span style={{
+          color: '#4caf50',
+          fontWeight: 'bold',
+          fontSize: '12px'
+        }}>● LIVE</span>
+      </div>
+      <div
+        ref={chartContainerRef}
+        style={{
+          height: height - 50,
+          width: '100%',
+        }}
+      />
+    </div>
+  );
+};
+
 // Advanced Charts component
 const Charts = () => {
   const [selectedLayout, setSelectedLayout] = React.useState('single');
   const [selectedSymbol, setSelectedSymbol] = React.useState('AAPL');
   const [selectedTimeframe, setSelectedTimeframe] = React.useState('1h');
+  
+  const symbols = selectedLayout === 'single' ? [selectedSymbol] :
+                 selectedLayout === 'dual' ? [selectedSymbol, 'GOOGL'] :
+                 ['AAPL', 'GOOGL', 'MSFT', 'TSLA'];
   
   return (
     <div style={{ padding: '24px' }}>
@@ -124,7 +265,7 @@ const Charts = () => {
         </div>
       </div>
 
-      {/* Chart Display */}
+      {/* Real Chart Display */}
       <div style={{
         display: 'grid',
         gridTemplateColumns: selectedLayout === 'single' ? '1fr' :
@@ -133,52 +274,13 @@ const Charts = () => {
         gap: '16px',
         minHeight: '500px'
       }}>
-        {Array.from({ length: selectedLayout === 'single' ? 1 : selectedLayout === 'dual' ? 2 : 4 }).map((_, index) => (
-          <div
-            key={index}
-            style={{
-              border: '1px solid #ddd',
-              borderRadius: '8px',
-              padding: '16px',
-              backgroundColor: '#f9f9f9',
-              display: 'flex',
-              flexDirection: 'column'
-            }}
-          >
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '16px',
-              paddingBottom: '8px',
-              borderBottom: '1px solid #ddd'
-            }}>
-              <h3 style={{ margin: 0 }}>{selectedSymbol} - {selectedTimeframe} Chart {index + 1}</h3>
-              <span style={{
-                color: '#4caf50',
-                fontWeight: 'bold',
-                fontSize: '12px'
-              }}>● LIVE</span>
-            </div>
-            
-            <div style={{
-              flex: 1,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexDirection: 'column',
-              gap: '16px'
-            }}>
-              <div style={{ fontSize: '48px' }}>📈</div>
-              <div style={{ textAlign: 'center' }}>
-                <h4>Professional Chart Engine</h4>
-                <p><strong>✅ Multi-Layout Support:</strong> Single, dual, and quad chart views</p>
-                <p><strong>✅ Technical Indicators:</strong> SMA, EMA, RSI, MACD, Bollinger Bands</p>
-                <p><strong>✅ Real-time Data:</strong> Live market data streaming</p>
-                <p><strong>✅ Interactive Features:</strong> Zoom, pan, crosshair, alerts</p>
-              </div>
-            </div>
-          </div>
+        {symbols.map((symbol, index) => (
+          <ActualChart
+            key={`${symbol}-${index}`}
+            symbol={symbol}
+            timeframe={selectedTimeframe}
+            height={selectedLayout === 'single' ? 500 : selectedLayout === 'dual' ? 400 : 300}
+          />
         ))}
       </div>
       
