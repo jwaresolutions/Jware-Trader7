@@ -12,7 +12,7 @@ import {
   Alert,
   Button
 } from '@mui/material';
-import { ShowChart, Timeline, TrendingUp } from '@mui/icons-material';
+import { TrendingUp } from '@mui/icons-material';
 
 // Debug console messages
 console.log('Trading.tsx: Starting component definition...');
@@ -361,53 +361,132 @@ const Trading: React.FC = () => {
         {/* Trading Panel */}
         <Grid item xs={12} lg={4}>
           <Grid container spacing={2}>
-            {/* Components Status */}
+            {/* Order Entry */}
+            <Grid item xs={12}>
+              <Card>
+                <CardContent>
+                  <Typography variant="h6" gutterBottom color="primary">
+                    Order Entry - {selectedSymbol}
+                  </Typography>
+                  
+                  <Box sx={{ display: 'flex', gap: 1, mb: 2 }}>
+                    <Button variant="contained" color="success" fullWidth size="large">
+                      BUY ${chartData.length > 0 ? chartData[chartData.length - 1].close.toFixed(2) : '0.00'}
+                    </Button>
+                    <Button variant="contained" color="error" fullWidth size="large">
+                      SELL ${chartData.length > 0 ? chartData[chartData.length - 1].close.toFixed(2) : '0.00'}
+                    </Button>
+                  </Box>
+                  
+                  <TextField
+                    fullWidth
+                    label="Quantity"
+                    type="number"
+                    defaultValue={100}
+                    size="small"
+                    sx={{ mb: 1 }}
+                  />
+                  
+                  <TextField
+                    select
+                    fullWidth
+                    label="Order Type"
+                    defaultValue="market"
+                    size="small"
+                    sx={{ mb: 1 }}
+                    SelectProps={{ native: true }}
+                  >
+                    <option value="market">Market Order</option>
+                    <option value="limit">Limit Order</option>
+                    <option value="stop">Stop Order</option>
+                  </TextField>
+                  
+                  <Alert severity="info" sx={{ mt: 1 }}>
+                    Paper Trading Mode - No real money at risk
+                  </Alert>
+                </CardContent>
+              </Card>
+            </Grid>
+
+            {/* Current Positions */}
             <Grid item xs={12}>
               <Card>
                 <CardContent>
                   <Typography variant="h6" gutterBottom>
-                    Available Components - {selectedSymbol}
+                    Current Positions
                   </Typography>
+                  
                   <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                    <Chip icon={<ShowChart />} label="TradingChart.tsx - Active" color="success" />
-                    <Chip icon={<Timeline />} label="IndicatorPanel.tsx - Ready" color="secondary" />
-                    <Chip label="ChartContainer.tsx - Ready" color="info" />
-                    <Chip label="useWebSocket.ts - Ready" color="warning" />
-                    <Chip label="useIndicators.ts - Ready" color="success" />
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', p: 1, bgcolor: 'success.light', borderRadius: 1 }}>
+                      <Typography variant="body2">AAPL +50 shares</Typography>
+                      <Typography variant="body2" color="success.dark">+$247.50</Typography>
+                    </Box>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', p: 1, bgcolor: 'error.light', borderRadius: 1 }}>
+                      <Typography variant="body2">TSLA +25 shares</Typography>
+                      <Typography variant="body2" color="error.dark">-$142.25</Typography>
+                    </Box>
+                  </Box>
+                  
+                  <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+                    Total P&L: <span style={{ color: '#4caf50' }}>+$105.25</span>
+                  </Typography>
+                </CardContent>
+              </Card>
+            </Grid>
+
+            {/* Recent Orders */}
+            <Grid item xs={12}>
+              <Card>
+                <CardContent>
+                  <Typography variant="h6" gutterBottom>
+                    Recent Orders
+                  </Typography>
+                  
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Box>
+                        <Typography variant="body2">BUY AAPL</Typography>
+                        <Typography variant="caption" color="text.secondary">50 @ $175.30</Typography>
+                      </Box>
+                      <Chip label="Filled" color="success" size="small" />
+                    </Box>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Box>
+                        <Typography variant="body2">SELL MSFT</Typography>
+                        <Typography variant="caption" color="text.secondary">25 @ $345.20</Typography>
+                      </Box>
+                      <Chip label="Pending" color="warning" size="small" />
+                    </Box>
                   </Box>
                 </CardContent>
               </Card>
             </Grid>
 
-            {/* Integration Status */}
+            {/* Trading Tools */}
             <Grid item xs={12}>
               <Card>
                 <CardContent>
                   <Typography variant="h6" gutterBottom>
-                    Integration Status
+                    Trading Tools
                   </Typography>
-                  <Typography variant="body2" color="text.secondary" paragraph>
-                    ✅ All components successfully integrated and functioning.
-                  </Typography>
-                  <Chip label="Integration Complete" color="success" size="small" />
-                </CardContent>
-              </Card>
-            </Grid>
-
-            {/* Strategy Builder */}
-            <Grid item xs={12}>
-              <Card>
-                <CardContent>
-                  <Typography variant="h6" gutterBottom>
-                    Strategy Builder
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary" paragraph>
-                    ✅ StrategyBuilder component exists with drag-and-drop,
-                    condition building, and risk management.
-                  </Typography>
-                  <Button variant="outlined" size="small" fullWidth>
-                    Connect to Strategies Page
-                  </Button>
+                  
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                    <Button
+                      variant="outlined"
+                      startIcon={<TrendingUp />}
+                      onClick={handleIndicatorsClick}
+                      size="small"
+                      fullWidth
+                    >
+                      Technical Indicators
+                    </Button>
+                    <Button variant="outlined" size="small" fullWidth>
+                      Market Scanner
+                    </Button>
+                    <Button variant="outlined" size="small" fullWidth>
+                      Risk Calculator
+                    </Button>
+                  </Box>
                 </CardContent>
               </Card>
             </Grid>
