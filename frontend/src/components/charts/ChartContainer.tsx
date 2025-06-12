@@ -1,19 +1,17 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { 
-  Box, 
-  Paper, 
-  Alert, 
+import {
+  Box,
+  Alert,
   Snackbar,
   useTheme,
-  useMediaQuery
 } from '@mui/material';
 import { Time } from 'lightweight-charts';
-import TradingChart from './TradingChart';
-import ChartToolbar from './ChartToolbar';
+import TradingChart from './TradingChart.tsx';
+import ChartToolbar from './ChartToolbar.tsx';
 import { ChartDataPoint } from '../../types/chart';
-import IndicatorPanel from './IndicatorPanel';
-import useWebSocket from '../../hooks/useWebSocket';
-import useIndicators from '../../hooks/useIndicators';
+import IndicatorPanel from './IndicatorPanel.tsx';
+import useWebSocket from '../../hooks/useWebSocket.ts';
+import useIndicators from '../../hooks/useIndicators.ts';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../store/store';
 
@@ -24,7 +22,7 @@ interface ChartContainerProps {
   height?: number;
   showToolbar?: boolean;
   enableRealTime?: boolean;
-  onSymbolChange?: (symbol: string) => void;
+  _onSymbolChange?: (symbol: string) => void;
 }
 
 const ChartContainer: React.FC<ChartContainerProps> = ({
@@ -34,10 +32,9 @@ const ChartContainer: React.FC<ChartContainerProps> = ({
   height = 500,
   showToolbar = true,
   enableRealTime = true,
-  onSymbolChange
+  _onSymbolChange
 }) => {
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const chartContainerRef = useRef<HTMLDivElement>(null);
 
   // Local state
@@ -47,7 +44,6 @@ const ChartContainer: React.FC<ChartContainerProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [chartData, setChartData] = useState<ChartDataPoint[]>([]);
-  const [crosshairData, setCrosshairData] = useState<any>(null);
   const [showIndicatorPanel, setShowIndicatorPanel] = useState(false);
 
   // Redux state
@@ -56,7 +52,6 @@ const ChartContainer: React.FC<ChartContainerProps> = ({
   // Initialize indicators hook
   const {
     indicatorSettings,
-    calculatedIndicators,
     updateIndicatorSettings,
     resetAllIndicators
   } = useIndicators(chartData);
@@ -126,14 +121,7 @@ const ChartContainer: React.FC<ChartContainerProps> = ({
     }
   }, []);
 
-  const handleCrosshairMove = useCallback((param: any) => {
-    setCrosshairData(param);
-  }, []);
 
-  const handleTimeRangeChange = useCallback((timeRange: { from: Time; to: Time }) => {
-    // Handle visible time range changes
-    console.log('Time range changed:', timeRange);
-  }, []);
 
   const handleShowIndicators = useCallback(() => {
     setShowIndicatorPanel(true);
@@ -257,16 +245,12 @@ const ChartContainer: React.FC<ChartContainerProps> = ({
       <TradingChart
         symbol={symbol}
         data={chartData}
-        timeframe={selectedTimeframe}
+        _timeframe={selectedTimeframe}
         isLoading={isLoading}
         height={typeof actualChartHeight === 'string' ?
           parseInt(actualChartHeight.replace(/\D/g, '')) || 400 :
           actualChartHeight
         }
-        onCrosshairMove={handleCrosshairMove}
-        onTimeRangeChange={handleTimeRangeChange}
-        indicators={calculatedIndicators}
-        indicatorSettings={indicatorSettings}
       />
 
       {/* Indicator Panel */}

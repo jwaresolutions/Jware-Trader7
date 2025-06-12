@@ -19,11 +19,9 @@ import {
 } from '@mui/material';
 import {
   ExpandMore,
-  Settings,
   Close,
   Refresh
 } from '@mui/icons-material';
-import { IndicatorConfig } from '../../services/technicalIndicators';
 import { IndicatorSettings, AllIndicatorSettings } from '../../types/chart';
 
 // Re-export for backward compatibility

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useDispatch } from 'react-redux';
-import { updateQuote, setChartData } from '../store/slices/marketDataSlice';
+import { updateQuote, setChartData } from '../store/slices/marketDataSlice.ts';
 import { io, Socket } from 'socket.io-client';
 
 export interface WebSocketMessage {

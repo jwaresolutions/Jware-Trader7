@@ -41,3 +41,51 @@ export interface CalculatedIndicators {
   atr: Array<{ time: number; value: number }>;
   obv: Array<{ time: number; value: number }>;
 }
+
+// New types for the enhanced chart system
+export type MarketType = 'NASDAQ' | 'CRYPTO';
+
+export type TimeframeOption = '1sec' | '10sec' | '1min' | '5min' | '15min' | '30min' | '1hour' | '4hour' | '1day';
+
+export type AggregationType = 'time' | 'tick' | 'volume' | 'renko';
+
+export interface VisualizationSettings {
+  color?: string;
+  lineWidth?: number;
+  opacity?: number;
+  style?: 'solid' | 'dashed' | 'dotted';
+}
+
+export interface IndicatorConfig {
+  type: string;
+  parameters: Record<string, any>;
+  subChart: boolean;
+  visualization: VisualizationSettings;
+  enabled: boolean;
+}
+
+export interface ChartConfig {
+  id: string;
+  symbol: string;
+  market: MarketType;
+  timeframe: TimeframeOption;
+  aggregation: AggregationType;
+  indicators: IndicatorConfig[];
+  isFullscreen: boolean;
+}
+
+export interface ChartGridProps {
+  columns: number;
+  charts: ChartConfig[];
+  onAddChart: () => void;
+  onRemoveChart: (chartId: string) => void;
+  onUpdateChart: (chartId: string, updates: Partial<ChartConfig>) => void;
+  onColumnsChange: (columns: number) => void;
+}
+
+export interface ChartLayoutSettings {
+  columns: number;
+  charts: ChartConfig[];
+  adaptiveSpacing: boolean;
+  maintainAspectRatio: boolean;
+}

@@ -280,7 +280,7 @@ export class TechnicalIndicatorsService {
     data: OHLCVData[],
     configs: Record<string, IndicatorConfig> = {}
   ) {
-    const { open, high, low, close, volume } = this.extractOHLCVArrays(data);
+    const { high, low, close, volume } = this.extractOHLCVArrays(data);
 
     return {
       sma20: this.calculateSMA(close, configs.sma20?.period || 20),

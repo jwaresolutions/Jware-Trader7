@@ -6,6 +6,8 @@ export { default as ChartToolbar } from './ChartToolbar';
 export { default as TimeframeSelector, TIMEFRAMES } from './TimeframeSelector';
 export { default as IndicatorPanel } from './IndicatorPanel';
 export { PerformanceChart } from './PerformanceChart';
+export { default as ChartGrid } from './ChartGrid';
+export { default as ChartGridItem } from './ChartGridItem';
 
-export type { ChartDataPoint, IndicatorSettings, AllIndicatorSettings } from '../../types/chart';
+export type { ChartDataPoint, IndicatorSettings, AllIndicatorSettings, ChartConfig, ChartGridProps, MarketType, TimeframeOption, AggregationType } from '../../types/chart';
 export type { Timeframe } from './TimeframeSelector';

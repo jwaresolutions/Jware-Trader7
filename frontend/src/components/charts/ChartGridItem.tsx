@@ -1,0 +1,276 @@
+import React, { useState, useCallback } from 'react';
+import {
+  Box,
+  Paper,
+  Typography,
+  IconButton,
+  Menu,
+  MenuItem,
+  TextField,
+  Autocomplete,
+  Chip,
+  Divider,
+  FormControl,
+  InputLabel,
+  Select,
+  Button,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+} from '@mui/material';
+import {
+  MoreVert as MoreVertIcon,
+  Fullscreen as FullscreenIcon,
+  Close as CloseIcon,
+  Settings as SettingsIcon,
+} from '@mui/icons-material';
+import { ChartConfig, MarketType, TimeframeOption, AggregationType } from '../../types/chart';
+import ChartContainer from './ChartContainer.tsx';
+
+interface ChartGridItemProps {
+  chart: ChartConfig;
+  height: number;
+  onRemove: () => void;
+  onUpdate: (updates: Partial<ChartConfig>) => void;
+}
+
+// Market symbols
+const NASDAQ_SYMBOLS = ['AAPL', 'GOOGL', 'MSFT', 'AMZN', 'TSLA', 'NVDA', 'META', 'NFLX', 'AMD', 'INTC'];
+const CRYPTO_SYMBOLS = ['BTCUSD', 'ETHUSD', 'ADAUSD', 'SOLUSD', 'MATICUSD', 'DOGEUSD', 'LTCUSD', 'LINKUSD'];
+
+// Timeframes based on market type
+const STOCK_TIMEFRAMES: TimeframeOption[] = ['1min', '5min', '15min', '30min', '1hour', '4hour', '1day'];
+const CRYPTO_TIMEFRAMES: TimeframeOption[] = ['1sec', '10sec', '1min', '5min', '15min', '30min', '1hour', '4hour', '1day'];
+
+const ChartGridItem: React.FC<ChartGridItemProps> = ({
+  chart,
+  height,
+  onRemove,
+  onUpdate,
+}) => {
+  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+  const [showSettings, setShowSettings] = useState(false);
+  const [tempSettings, setTempSettings] = useState<Partial<ChartConfig>>(chart);
+
+  const handleMenuClick = (event: React.MouseEvent<HTMLElement>) => {
+    setAnchorEl(event.currentTarget);
+  };
+
+  const handleMenuClose = () => {
+    setAnchorEl(null);
+  };
+
+  const handleFullscreen = useCallback(() => {
+    onUpdate({ isFullscreen: true });
+    handleMenuClose();
+  }, [onUpdate]);
+
+  const handleShowSettings = useCallback(() => {
+    setTempSettings(chart);
+    setShowSettings(true);
+    handleMenuClose();
+  }, [chart]);
+
+  const handleRemove = useCallback(() => {
+    onRemove();
+    handleMenuClose();
+  }, [onRemove]);
+
+  const handleSettingsClose = () => {
+    setShowSettings(false);
+    setTempSettings(chart);
+  };
+
+  const handleSettingsSave = () => {
+    onUpdate(tempSettings);
+    setShowSettings(false);
+  };
+
+  const handleMarketChange = (market: MarketType) => {
+    const newTimeframes = market === 'CRYPTO' ? CRYPTO_TIMEFRAMES : STOCK_TIMEFRAMES;
+    const currentTimeframe = tempSettings.timeframe || chart.timeframe;
+    const validTimeframe = newTimeframes.includes(currentTimeframe) 
+      ? currentTimeframe 
+      : newTimeframes[2]; // Default to 3rd option (usually 15min)
+
+    setTempSettings({
+      ...tempSettings,
+      market,
+      timeframe: validTimeframe,
+      symbol: '', // Reset symbol when changing market
+    });
+  };
+
+  const availableSymbols = tempSettings.market === 'CRYPTO' ? CRYPTO_SYMBOLS : NASDAQ_SYMBOLS;
+  const availableTimeframes = tempSettings.market === 'CRYPTO' ? CRYPTO_TIMEFRAMES : STOCK_TIMEFRAMES;
+
+  return (
+    <>
+      <Paper
+        sx={{
+          height,
+          display: 'flex',
+          flexDirection: 'column',
+          position: 'relative',
+          overflow: 'hidden',
+        }}
+      >
+        {/* Chart Header */}
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            p: 1,
+            backgroundColor: 'background.default',
+            borderBottom: 1,
+            borderColor: 'divider',
+            minHeight: 48,
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 1 }}>
+            {/* Market Badge */}
+            <Chip
+              label={chart.market}
+              size="small"
+              color={chart.market === 'CRYPTO' ? 'warning' : 'primary'}
+              variant="outlined"
+            />
+            
+            {/* Symbol */}
+            <Typography variant="h6" component="div">
+              {chart.symbol}
+            </Typography>
+            
+            {/* Timeframe */}
+            <Chip
+              label={chart.timeframe}
+              size="small"
+              variant="outlined"
+            />
+          </Box>
+
+          {/* Controls */}
+          <Box sx={{ display: 'flex', alignItems: 'center' }}>
+            <IconButton size="small" onClick={handleFullscreen}>
+              <FullscreenIcon />
+            </IconButton>
+            <IconButton size="small" onClick={handleMenuClick}>
+              <MoreVertIcon />
+            </IconButton>
+          </Box>
+        </Box>
+
+        {/* Chart Content */}
+        <Box sx={{ flex: 1, overflow: 'hidden' }}>
+          <ChartContainer
+            symbol={chart.symbol}
+            defaultTimeframe={chart.timeframe}
+            availableTimeframes={availableTimeframes}
+            height={height - 48} // Subtract header height
+            showToolbar={false}
+            enableRealTime={true}
+            _onSymbolChange={(symbol) => onUpdate({ symbol })}
+          />
+        </Box>
+
+        {/* Context Menu */}
+        <Menu
+          anchorEl={anchorEl}
+          open={Boolean(anchorEl)}
+          onClose={handleMenuClose}
+        >
+          <MenuItem onClick={handleShowSettings}>
+            <SettingsIcon sx={{ mr: 1 }} fontSize="small" />
+            Chart Settings
+          </MenuItem>
+          <MenuItem onClick={handleFullscreen}>
+            <FullscreenIcon sx={{ mr: 1 }} fontSize="small" />
+            Fullscreen
+          </MenuItem>
+          <Divider />
+          <MenuItem onClick={handleRemove} sx={{ color: 'error.main' }}>
+            <CloseIcon sx={{ mr: 1 }} fontSize="small" />
+            Remove Chart
+          </MenuItem>
+        </Menu>
+      </Paper>
+
+      {/* Settings Dialog */}
+      <Dialog open={showSettings} onClose={handleSettingsClose} maxWidth="sm" fullWidth>
+        <DialogTitle>Chart Settings</DialogTitle>
+        <DialogContent>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+            {/* Market Selection */}
+            <FormControl fullWidth>
+              <InputLabel>Market</InputLabel>
+              <Select
+                value={tempSettings.market || chart.market}
+                label="Market"
+                onChange={(e) => handleMarketChange(e.target.value as MarketType)}
+              >
+                <MenuItem value="NASDAQ">NASDAQ</MenuItem>
+                <MenuItem value="CRYPTO">Crypto</MenuItem>
+              </Select>
+            </FormControl>
+
+            {/* Symbol Selection */}
+            <Autocomplete
+              value={tempSettings.symbol || chart.symbol}
+              onChange={(_, newValue) => setTempSettings({ ...tempSettings, symbol: newValue || '' })}
+              options={availableSymbols}
+              freeSolo
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Symbol"
+                  placeholder="Enter symbol..."
+                />
+              )}
+            />
+
+            {/* Timeframe Selection */}
+            <FormControl fullWidth>
+              <InputLabel>Timeframe</InputLabel>
+              <Select
+                value={tempSettings.timeframe || chart.timeframe}
+                label="Timeframe"
+                onChange={(e) => setTempSettings({ ...tempSettings, timeframe: e.target.value as TimeframeOption })}
+              >
+                {availableTimeframes.map((tf) => (
+                  <MenuItem key={tf} value={tf}>
+                    {tf}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            {/* Aggregation Type */}
+            <FormControl fullWidth>
+              <InputLabel>Aggregation</InputLabel>
+              <Select
+                value={tempSettings.aggregation || chart.aggregation}
+                label="Aggregation"
+                onChange={(e) => setTempSettings({ ...tempSettings, aggregation: e.target.value as AggregationType })}
+              >
+                <MenuItem value="time">Time-based</MenuItem>
+                <MenuItem value="tick">Tick-based</MenuItem>
+                <MenuItem value="volume">Volume-based</MenuItem>
+                <MenuItem value="renko">Price-based (Renko)</MenuItem>
+              </Select>
+            </FormControl>
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleSettingsClose}>Cancel</Button>
+          <Button onClick={handleSettingsSave} variant="contained">
+            Apply Changes
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </>
+  );
+};
+
+export default ChartGridItem;

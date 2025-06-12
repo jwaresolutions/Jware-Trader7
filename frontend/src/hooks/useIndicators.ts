@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo } from 'react';
-import TechnicalIndicatorsService, { IndicatorConfig } from '../services/technicalIndicators';
+import TechnicalIndicatorsService, { IndicatorConfig } from '../services/technicalIndicators.ts';
 import {
   ChartDataPoint,
   IndicatorSettings,

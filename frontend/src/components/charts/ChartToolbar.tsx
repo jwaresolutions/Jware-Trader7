@@ -19,7 +19,7 @@ import {
   Settings,
   TrendingUp
 } from '@mui/icons-material';
-import TimeframeSelector from './TimeframeSelector';
+import TimeframeSelector from './TimeframeSelector.tsx';
 
 interface ChartToolbarProps {
   selectedTimeframe: string;

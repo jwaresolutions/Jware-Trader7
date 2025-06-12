@@ -1,11 +1,11 @@
 import React from 'react';
-import { Box, Paper, Typography } from '@mui/material';
+import { Paper, Typography } from '@mui/material';
 import { ChartDataPoint } from '../../types/chart';
 
 interface TradingChartProps {
   symbol: string;
   data: ChartDataPoint[];
-  timeframe: string;
+  _timeframe: string;
   isLoading?: boolean;
   height?: number;
 }
@@ -13,7 +13,7 @@ interface TradingChartProps {
 const TradingChart: React.FC<TradingChartProps> = ({
   symbol,
   data,
-  timeframe,
+  _timeframe,
   isLoading = false,
   height = 400,
 }) => {
