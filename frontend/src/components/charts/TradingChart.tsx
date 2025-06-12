@@ -53,39 +53,9 @@ const TradingChart: React.FC<TradingChartProps> = ({
     );
   }
 
-  return (
-    <Box>
-      <Typography variant="h6" gutterBottom>
-        {symbol} - {timeframe} - Chart Working!
-      </Typography>
-      <Paper 
-        sx={{ 
-          height, 
-          width: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexDirection: 'column',
-          gap: 2,
-          border: '1px solid #ddd',
-          backgroundColor: '#f9f9f9'
-        }} 
-      >
-        <Typography variant="h5" color="primary">
-          📈 Chart Component Working!
-        </Typography>
-        <Typography variant="body1">
-          Symbol: {symbol} | Timeframe: {timeframe}
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          Data points: {data.length}
-        </Typography>
-        <Typography variant="caption" color="text.secondary">
-          TradingChart component successfully loaded and rendered
-        </Typography>
-      </Paper>
-    </Box>
-  );
+  // This component has been replaced by ActualChart in Trading.tsx
+  // Return null to prevent any rendering
+  return null;
 };
 
 export default TradingChart;

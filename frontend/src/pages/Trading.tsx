@@ -37,18 +37,29 @@ const ActualChart: React.FC<{
   const chartContainerRef = React.useRef<HTMLDivElement>(null);
   const chartRef = React.useRef<any>(null);
   
+  
   console.log(`ActualChart: Rendering for ${symbol} with ${data.length} data points`);
   
   React.useEffect(() => {
+    // Clean up previous chart before creating new one
+    if (chartRef.current) {
+      console.log('ActualChart: Cleaning up previous chart...');
+      chartRef.current.remove();
+      chartRef.current = null;
+    }
+    
     if (!chartContainerRef.current || !data.length) return;
     
     console.log('ActualChart: Initializing lightweight-charts...');
+    
+    let isMounted = true; // Flag to prevent state updates if component unmounts
     
     // Import lightweight-charts dynamically to avoid module resolution issues
     import('lightweight-charts').then(({ createChart, ColorType }) => {
       console.log('ActualChart: lightweight-charts imported successfully');
       
-      if (!chartContainerRef.current) return;
+      // Check if component is still mounted and container exists
+      if (!isMounted || !chartContainerRef.current || chartRef.current) return;
       
       const chart = createChart(chartContainerRef.current, {
         layout: {
@@ -106,18 +117,20 @@ const ActualChart: React.FC<{
 
       window.addEventListener('resize', handleResize);
 
-      return () => {
-        console.log('ActualChart: Cleaning up chart...');
-        window.removeEventListener('resize', handleResize);
-        if (chartRef.current) {
-          chartRef.current.remove();
-          chartRef.current = null;
-        }
-      };
     }).catch(error => {
       console.error('ActualChart: Error importing lightweight-charts:', error);
     });
-  }, [data, height]);
+
+    // Cleanup function
+    return () => {
+      console.log('ActualChart: useEffect cleanup called');
+      isMounted = false; // Prevent async operations from completing
+      if (chartRef.current) {
+        chartRef.current.remove();
+        chartRef.current = null;
+      }
+    };
+  }, [data, height, symbol, timeframe]); // Added symbol and timeframe as dependencies
   
   if (!data.length) {
     return (
@@ -134,6 +147,7 @@ const ActualChart: React.FC<{
       <Typography variant="h6" gutterBottom>
         {symbol} - {timeframe}
       </Typography>
+      
       <Box
         ref={chartContainerRef}
         sx={{
@@ -320,6 +334,7 @@ const Trading: React.FC = () => {
         {/* Main Chart - Actual Chart */}
         <Grid item xs={12} lg={8}>
           <ActualChart
+            key={`${selectedSymbol}-${selectedTimeframe}`}
             symbol={selectedSymbol}
             data={chartData}
             timeframe={selectedTimeframe}
@@ -388,4 +403,5 @@ const Trading: React.FC = () => {
 };
 
 export default Trading;
+
 
