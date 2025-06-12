@@ -22,6 +22,10 @@ import {
   DialogContent,
   DialogActions,
   TextField,
+  Tabs,
+  Tab,
+  MenuItem,
+  Autocomplete,
 } from '@mui/material';
 import {
   Add as AddIcon,
@@ -112,8 +116,314 @@ const SimpleStrategyBuilder: React.FC<{ open: boolean; onClose: () => void; onSa
   );
 };
 
+// Functional Strategy Builder Component
+const FunctionalStrategyBuilder: React.FC<{
+  open: boolean;
+  strategy: SimpleStrategy | null;
+  onClose: () => void;
+  onSave: (strategy: SimpleStrategy) => void;
+}> = ({ open, strategy, onClose, onSave }) => {
+  const [activeTab, setActiveTab] = useState(0);
+  const [formData, setFormData] = useState<SimpleStrategy>({
+    id: '',
+    name: '',
+    description: '',
+    created: new Date().toISOString(),
+    isActive: false,
+    buyConditions: [],
+    sellConditions: [],
+    symbols: ['AAPL'],
+    timeframe: '1h'
+  });
+
+  const [newCondition, setNewCondition] = useState({
+    type: 'buy' as 'buy' | 'sell',
+    indicator: 'SMA',
+    period: 20,
+    operator: 'greater_than',
+    value: 100,
+    description: ''
+  });
+
+  React.useEffect(() => {
+    if (strategy) {
+      setFormData(strategy);
+    } else {
+      setFormData({
+        id: `strategy_${Date.now()}`,
+        name: '',
+        description: '',
+        created: new Date().toISOString(),
+        isActive: false,
+        buyConditions: [],
+        sellConditions: [],
+        symbols: ['AAPL'],
+        timeframe: '1h'
+      });
+    }
+  }, [strategy, open]);
+
+  const handleSave = () => {
+    if (formData.name.trim()) {
+      onSave({
+        ...formData,
+        name: formData.name.trim(),
+        description: formData.description.trim()
+      });
+    }
+  };
+
+  const handleAddCondition = () => {
+    if (newCondition.indicator && newCondition.value) {
+      const condition = {
+        id: `condition_${Date.now()}`,
+        ...newCondition,
+        description: `${newCondition.indicator}(${newCondition.period}) ${newCondition.operator} ${newCondition.value}`
+      };
+
+      if (newCondition.type === 'buy') {
+        setFormData(prev => ({
+          ...prev,
+          buyConditions: [...prev.buyConditions, condition]
+        }));
+      } else {
+        setFormData(prev => ({
+          ...prev,
+          sellConditions: [...prev.sellConditions, condition]
+        }));
+      }
+
+      // Reset condition form
+      setNewCondition({
+        type: 'buy',
+        indicator: 'SMA',
+        period: 20,
+        operator: 'greater_than',
+        value: 100,
+        description: ''
+      });
+    }
+  };
+
+  const handleRemoveCondition = (conditionId: string, type: 'buy' | 'sell') => {
+    if (type === 'buy') {
+      setFormData(prev => ({
+        ...prev,
+        buyConditions: prev.buyConditions.filter((c: any) => c.id !== conditionId)
+      }));
+    } else {
+      setFormData(prev => ({
+        ...prev,
+        sellConditions: prev.sellConditions.filter((c: any) => c.id !== conditionId)
+      }));
+    }
+  };
+
+  return (
+    <Dialog open={open} onClose={onClose} maxWidth="lg" fullWidth>
+      <DialogTitle>
+        {strategy ? `Edit Strategy: ${strategy.name}` : 'Create New Strategy'}
+      </DialogTitle>
+      <DialogContent sx={{ minHeight: 500 }}>
+        <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
+          <Tabs value={activeTab} onChange={(_, newValue) => setActiveTab(newValue)}>
+            <Tab label="Basic Info" />
+            <Tab label="Trading Conditions" />
+            <Tab label="Risk Management" />
+          </Tabs>
+        </Box>
+
+        {/* Basic Info Tab */}
+        {activeTab === 0 && (
+          <Grid container spacing={3}>
+            <Grid item xs={12} md={6}>
+              <TextField
+                fullWidth
+                label="Strategy Name"
+                value={formData.name}
+                onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
+                margin="normal"
+                required
+              />
+              <TextField
+                fullWidth
+                label="Description"
+                value={formData.description}
+                onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
+                multiline
+                rows={3}
+                margin="normal"
+              />
+              <Autocomplete
+                multiple
+                options={['AAPL', 'GOOGL', 'MSFT', 'AMZN', 'TSLA', 'META', 'NVDA']}
+                value={formData.symbols}
+                onChange={(_, newValue) => setFormData(prev => ({ ...prev, symbols: newValue }))}
+                renderInput={(params) => (
+                  <TextField {...params} label="Trading Symbols" margin="normal" />
+                )}
+              />
+            </Grid>
+            <Grid item xs={12} md={6}>
+              <TextField
+                select
+                fullWidth
+                label="Timeframe"
+                value={formData.timeframe}
+                onChange={(e) => setFormData(prev => ({ ...prev, timeframe: e.target.value }))}
+                margin="normal"
+              >
+                <MenuItem value="1m">1 Minute</MenuItem>
+                <MenuItem value="5m">5 Minutes</MenuItem>
+                <MenuItem value="15m">15 Minutes</MenuItem>
+                <MenuItem value="1h">1 Hour</MenuItem>
+                <MenuItem value="4h">4 Hours</MenuItem>
+                <MenuItem value="1d">1 Day</MenuItem>
+              </TextField>
+            </Grid>
+          </Grid>
+        )}
+
+        {/* Trading Conditions Tab */}
+        {activeTab === 1 && (
+          <Box>
+            <Typography variant="h6" gutterBottom>Buy Conditions ({formData.buyConditions.length})</Typography>
+            {formData.buyConditions.map((condition: any) => (
+              <Card key={condition.id} sx={{ mb: 1, p: 2 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography variant="body2">{condition.description}</Typography>
+                  <IconButton
+                    size="small"
+                    color="error"
+                    onClick={() => handleRemoveCondition(condition.id, 'buy')}
+                  >
+                    <DeleteIcon />
+                  </IconButton>
+                </Box>
+              </Card>
+            ))}
+
+            <Typography variant="h6" gutterBottom sx={{ mt: 3 }}>Sell Conditions ({formData.sellConditions.length})</Typography>
+            {formData.sellConditions.map((condition: any) => (
+              <Card key={condition.id} sx={{ mb: 1, p: 2 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography variant="body2">{condition.description}</Typography>
+                  <IconButton
+                    size="small"
+                    color="error"
+                    onClick={() => handleRemoveCondition(condition.id, 'sell')}
+                  >
+                    <DeleteIcon />
+                  </IconButton>
+                </Box>
+              </Card>
+            ))}
+
+            <Typography variant="h6" gutterBottom sx={{ mt: 3 }}>Add New Condition</Typography>
+            <Grid container spacing={2} alignItems="center">
+              <Grid item xs={2}>
+                <TextField
+                  select
+                  fullWidth
+                  label="Type"
+                  value={newCondition.type}
+                  onChange={(e) => setNewCondition(prev => ({ ...prev, type: e.target.value as 'buy' | 'sell' }))}
+                  size="small"
+                >
+                  <MenuItem value="buy">Buy</MenuItem>
+                  <MenuItem value="sell">Sell</MenuItem>
+                </TextField>
+              </Grid>
+              <Grid item xs={2}>
+                <TextField
+                  select
+                  fullWidth
+                  label="Indicator"
+                  value={newCondition.indicator}
+                  onChange={(e) => setNewCondition(prev => ({ ...prev, indicator: e.target.value }))}
+                  size="small"
+                >
+                  <MenuItem value="SMA">SMA</MenuItem>
+                  <MenuItem value="EMA">EMA</MenuItem>
+                  <MenuItem value="RSI">RSI</MenuItem>
+                  <MenuItem value="MACD">MACD</MenuItem>
+                </TextField>
+              </Grid>
+              <Grid item xs={1}>
+                <TextField
+                  fullWidth
+                  label="Period"
+                  type="number"
+                  value={newCondition.period}
+                  onChange={(e) => setNewCondition(prev => ({ ...prev, period: parseInt(e.target.value) || 20 }))}
+                  size="small"
+                />
+              </Grid>
+              <Grid item xs={2}>
+                <TextField
+                  select
+                  fullWidth
+                  label="Operator"
+                  value={newCondition.operator}
+                  onChange={(e) => setNewCondition(prev => ({ ...prev, operator: e.target.value }))}
+                  size="small"
+                >
+                  <MenuItem value="greater_than">Greater Than</MenuItem>
+                  <MenuItem value="less_than">Less Than</MenuItem>
+                  <MenuItem value="crosses_above">Crosses Above</MenuItem>
+                  <MenuItem value="crosses_below">Crosses Below</MenuItem>
+                </TextField>
+              </Grid>
+              <Grid item xs={2}>
+                <TextField
+                  fullWidth
+                  label="Value"
+                  type="number"
+                  value={newCondition.value}
+                  onChange={(e) => setNewCondition(prev => ({ ...prev, value: parseFloat(e.target.value) || 0 }))}
+                  size="small"
+                />
+              </Grid>
+              <Grid item xs={3}>
+                <Button
+                  fullWidth
+                  variant="contained"
+                  onClick={handleAddCondition}
+                  disabled={!newCondition.indicator}
+                >
+                  Add Condition
+                </Button>
+              </Grid>
+            </Grid>
+          </Box>
+        )}
+
+        {/* Risk Management Tab */}
+        {activeTab === 2 && (
+          <Box>
+            <Alert severity="info" sx={{ mb: 3 }}>
+              Risk management features will be enhanced in future updates. Currently using basic position sizing.
+            </Alert>
+            <Typography variant="body1">
+              Current configuration: 2% risk per trade, maximum 5 concurrent positions
+            </Typography>
+          </Box>
+        )}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={handleSave} variant="contained" disabled={!formData.name.trim()}>
+          {strategy ? 'Update Strategy' : 'Create Strategy'}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+};
+
 const Strategies: React.FC = () => {
   const [strategies, setStrategies] = useState<SimpleStrategy[]>([]);
+  const [editingStrategy, setEditingStrategy] = useState<SimpleStrategy | null>(null);
+  const [strategyBuilderOpen, setStrategyBuilderOpen] = useState(false);
   const [builderOpen, setBuilderOpen] = useState(false);
 
   // Load strategies from localStorage on component mount
@@ -148,11 +458,39 @@ const Strategies: React.FC = () => {
   };
 
   const handleEditStrategy = (strategyId: string) => {
-    alert(`Edit strategy: ${strategyId} - Advanced editing will be available once Redux store is properly configured.`);
+    const strategy = strategies.find(s => s.id === strategyId);
+    if (strategy) {
+      setEditingStrategy(strategy);
+      setStrategyBuilderOpen(true);
+    }
   };
 
   const handleOpenAdvancedBuilder = () => {
-    alert('Advanced Strategy Builder will be available once Redux store is properly configured.');
+    setEditingStrategy(null);
+    setStrategyBuilderOpen(true);
+  };
+
+  const handleCloseStrategyBuilder = () => {
+    setStrategyBuilderOpen(false);
+    setEditingStrategy(null);
+  };
+
+  const handleSaveStrategyFromBuilder = (updatedStrategy: SimpleStrategy) => {
+    if (editingStrategy) {
+      // Update existing strategy
+      const updatedStrategies = strategies.map(s =>
+        s.id === updatedStrategy.id ? updatedStrategy : s
+      );
+      setStrategies(updatedStrategies);
+      saveStrategiesToStorage(updatedStrategies);
+    } else {
+      // Create new strategy
+      const updatedStrategies = [...strategies, updatedStrategy];
+      setStrategies(updatedStrategies);
+      saveStrategiesToStorage(updatedStrategies);
+    }
+    setStrategyBuilderOpen(false);
+    setEditingStrategy(null);
   };
 
   const handleToggleStrategy = (strategyId: string) => {
@@ -442,6 +780,14 @@ const Strategies: React.FC = () => {
 
       {/* Simple Strategy Builder Dialog */}
       <SimpleStrategyBuilder open={builderOpen} onClose={handleCloseBuilder} onSave={handleSaveStrategy} />
+      
+      {/* Functional Strategy Builder */}
+      <FunctionalStrategyBuilder
+        open={strategyBuilderOpen}
+        strategy={editingStrategy}
+        onClose={handleCloseStrategyBuilder}
+        onSave={handleSaveStrategyFromBuilder}
+      />
     </Box>
   );
 };
