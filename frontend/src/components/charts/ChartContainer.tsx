@@ -174,38 +174,43 @@ const ChartContainer: React.FC<ChartContainerProps> = ({
 
   // Generate sample data for demonstration
   useEffect(() => {
-    if (chartData.length === 0) {
-      // Generate sample OHLCV data
-      const sampleData: ChartDataPoint[] = [];
-      const basePrice = 150;
-      const now = Date.now();
-      const timeframeMinutes = selectedTimeframe === '1m' ? 1 : 
-                              selectedTimeframe === '5m' ? 5 :
-                              selectedTimeframe === '15m' ? 15 :
-                              selectedTimeframe === '30m' ? 30 :
-                              selectedTimeframe === '1h' ? 60 :
-                              selectedTimeframe === '4h' ? 240 : 1440;
+    // Always generate sample data for the symbol
+    const sampleData: ChartDataPoint[] = [];
+    const basePrice = symbol === 'AAPL' ? 175 :
+                     symbol === 'GOOGL' ? 2800 :
+                     symbol === 'MSFT' ? 380 :
+                     symbol === 'BTCUSD' ? 45000 :
+                     symbol === 'ETHUSD' ? 2500 : 150;
+    
+    const now = Date.now();
+    const timeframeMinutes = selectedTimeframe === '1min' ? 1 :
+                            selectedTimeframe === '5min' ? 5 :
+                            selectedTimeframe === '15min' ? 15 :
+                            selectedTimeframe === '30min' ? 30 :
+                            selectedTimeframe === '1hour' ? 60 :
+                            selectedTimeframe === '4hour' ? 240 : 1440;
 
-      for (let i = 100; i >= 0; i--) {
-        const time = (now - i * timeframeMinutes * 60 * 1000) / 1000;
-        const open = basePrice + Math.random() * 10 - 5;
-        const high = open + Math.random() * 5;
-        const low = open - Math.random() * 5;
-        const close = low + Math.random() * (high - low);
-        const volume = Math.floor(Math.random() * 1000000);
+    for (let i = 100; i >= 0; i--) {
+      const time = (now - i * timeframeMinutes * 60 * 1000) / 1000;
+      const open = basePrice + (Math.random() - 0.5) * basePrice * 0.1;
+      const change = (Math.random() - 0.5) * 0.02;
+      const close = open * (1 + change);
+      const high = Math.max(open, close) * (1 + Math.random() * 0.01);
+      const low = Math.min(open, close) * (1 - Math.random() * 0.01);
+      const volume = Math.floor(Math.random() * 1000000);
 
-        sampleData.push({
-          time: time as Time,
-          open,
-          high,
-          low,
-          close,
-          volume,
-        });
-      }
-      setChartData(sampleData);
+      sampleData.push({
+        time: time as Time,
+        open: Number(open.toFixed(2)),
+        high: Number(high.toFixed(2)),
+        low: Number(low.toFixed(2)),
+        close: Number(close.toFixed(2)),
+        volume,
+      });
     }
-  }, [selectedTimeframe, chartData.length]);
+    console.log('ChartContainer generated', sampleData.length, 'data points for', symbol);
+    setChartData(sampleData);
+  }, [selectedTimeframe, symbol]);
 
   const chartHeight = isFullscreen ? '100vh' : height;
   const toolbarHeight = showToolbar ? 48 : 0;

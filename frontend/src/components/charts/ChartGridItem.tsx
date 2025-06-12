@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   Box,
   Paper,
@@ -62,9 +62,26 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
   };
 
   const handleFullscreen = useCallback(() => {
-    onUpdate({ isFullscreen: true });
+    if (!document.fullscreenElement) {
+      // Enter fullscreen
+      const chartElement = document.querySelector(`[data-chart-id="${chart.id}"]`);
+      if (chartElement) {
+        chartElement.requestFullscreen().then(() => {
+          onUpdate({ isFullscreen: true });
+        }).catch((err) => {
+          console.error('Error entering fullscreen:', err);
+        });
+      }
+    } else {
+      // Exit fullscreen
+      document.exitFullscreen().then(() => {
+        onUpdate({ isFullscreen: false });
+      }).catch((err) => {
+        console.error('Error exiting fullscreen:', err);
+      });
+    }
     handleMenuClose();
-  }, [onUpdate]);
+  }, [onUpdate, chart.id]);
 
   const handleShowSettings = useCallback(() => {
     setTempSettings(chart);
@@ -105,15 +122,38 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
   const availableSymbols = tempSettings.market === 'CRYPTO' ? CRYPTO_SYMBOLS : NASDAQ_SYMBOLS;
   const availableTimeframes = tempSettings.market === 'CRYPTO' ? CRYPTO_TIMEFRAMES : STOCK_TIMEFRAMES;
 
+  // Handle fullscreen changes
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      if (!document.fullscreenElement && chart.isFullscreen) {
+        onUpdate({ isFullscreen: false });
+      }
+    };
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+    };
+  }, [chart.isFullscreen, onUpdate]);
+
   return (
     <>
       <Paper
+        data-chart-id={chart.id}
         sx={{
           height,
           display: 'flex',
           flexDirection: 'column',
           position: 'relative',
           overflow: 'hidden',
+          ...(chart.isFullscreen && {
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            width: '100vw',
+            height: '100vh',
+            zIndex: 9999,
+          }),
         }}
       >
         {/* Chart Header */}
@@ -153,9 +193,15 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
 
           {/* Controls */}
           <Box sx={{ display: 'flex', alignItems: 'center' }}>
-            <IconButton size="small" onClick={handleFullscreen}>
-              <FullscreenIcon />
-            </IconButton>
+            {chart.isFullscreen ? (
+              <IconButton size="small" onClick={handleFullscreen}>
+                <CloseIcon />
+              </IconButton>
+            ) : (
+              <IconButton size="small" onClick={handleFullscreen}>
+                <FullscreenIcon />
+              </IconButton>
+            )}
             <IconButton size="small" onClick={handleMenuClick}>
               <MoreVertIcon />
             </IconButton>
