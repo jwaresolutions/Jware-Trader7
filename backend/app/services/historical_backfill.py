@@ -12,7 +12,7 @@ This service provides comprehensive historical data backfill capabilities with:
 
 import asyncio
 from datetime import datetime, timedelta, timezone
-from typing import List, Optional, Dict, Any, Tuple, AsyncGenerator, Union
+from typing import List, Optional, Dict, Any, Tuple, Union
 from decimal import Decimal
 from dataclasses import dataclass, field
 from enum import Enum

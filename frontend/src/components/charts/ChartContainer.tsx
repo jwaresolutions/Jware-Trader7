@@ -8,8 +8,9 @@ import {
   useMediaQuery
 } from '@mui/material';
 import { Time } from 'lightweight-charts';
-import TradingChart, { ChartDataPoint } from './TradingChart';
+import TradingChart from './TradingChart';
 import ChartToolbar from './ChartToolbar';
+import { ChartDataPoint } from '../../types/chart';
 import IndicatorPanel from './IndicatorPanel';
 import useWebSocket from '../../hooks/useWebSocket';
 import useIndicators from '../../hooks/useIndicators';
