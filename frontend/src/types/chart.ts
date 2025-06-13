@@ -74,6 +74,7 @@ export interface ChartConfig {
   aggregation: AggregationType;
   indicators: IndicatorConfig[];
   isFullscreen: boolean;
+  customHeight?: number; // Custom height in pixels
 }
 
 export interface ChartGridProps {

@@ -65,6 +65,7 @@ const Charts: React.FC = () => {
       aggregation: settings.aggregation,
       indicators: [],
       isFullscreen: false,
+      customHeight: undefined, // Start with default height
     };
   }, []);
 
@@ -154,6 +155,9 @@ const Charts: React.FC = () => {
         </Alert>
         <Alert severity="info" sx={{ mt: 1 }}>
           <strong>Test RSI/MACD Sub-Charts:</strong> Add a chart, then click the chart indicators button (📊) to add RSI and MACD indicators. The sub-charts will display below the main candlestick chart with proper height calculations.
+        </Alert>
+        <Alert severity="info" sx={{ mt: 1 }}>
+          <strong>🆕 Manual Height Adjustment:</strong> You can now customize chart heights! Click the height adjustment button (📏) on any chart or access it via the chart menu. Choose from presets (Small, Medium, Large, X-Large) or set a custom height. Perfect for charts with sub-indicators that need more space!
         </Alert>
       </Box>
 

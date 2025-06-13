@@ -47,6 +47,11 @@ const ChartGrid: React.FC<ChartGridProps> = ({
   // Use consistent height for all charts - let them size naturally with min-height
   const baseChartHeight = actualColumns === 1 ? 600 : actualColumns === 2 ? 500 : 450;
 
+  // Helper function to get effective height for a chart
+  const getChartHeight = useCallback((chart: { customHeight?: number }) => {
+    return chart.customHeight || baseChartHeight;
+  }, [baseChartHeight]);
+
   // Determine where to place the "Add Chart" button
   const shouldCenterAddButton = charts.length === 0;
   const shouldShowInGrid = charts.length > 0;
@@ -123,7 +128,9 @@ const ChartGrid: React.FC<ChartGridProps> = ({
             >
               <ChartGridItem
                 chart={chart}
-                height={baseChartHeight}
+                height={getChartHeight(chart)}
+                baseHeight={baseChartHeight}
+                columns={actualColumns}
                 onRemove={() => onRemoveChart(chart.id)}
                 onUpdate={(updates) => onUpdateChart(chart.id, updates)}
               />

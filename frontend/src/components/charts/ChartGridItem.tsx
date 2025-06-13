@@ -27,14 +27,19 @@ import {
   Settings as SettingsIcon,
   TrendingUp as TrendingUpIcon,
   ShowChart as ShowChartIcon,
+  Height as HeightIcon,
 } from '@mui/icons-material';
 import { ChartConfig, MarketType, TimeframeOption, AggregationType, IndicatorConfig } from '../../types/chart';
 import ChartContainer from './ChartContainer.tsx';
 import SubChartManager from './SubChartManager.tsx';
+import ChartHeightAdjuster from './ChartHeightAdjuster.tsx';
+import ResizeHandle from './ResizeHandle.tsx';
 
 interface ChartGridItemProps {
   chart: ChartConfig;
   height: number;
+  baseHeight: number;
+  columns: number;
   onRemove: () => void;
   onUpdate: (updates: Partial<ChartConfig>) => void;
 }
@@ -50,13 +55,17 @@ const CRYPTO_TIMEFRAMES: TimeframeOption[] = ['1sec', '10sec', '1min', '5min', '
 const ChartGridItem: React.FC<ChartGridItemProps> = ({
   chart,
   height,
+  baseHeight,
+  columns,
   onRemove,
   onUpdate,
 }) => {
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showIndicators, setShowIndicators] = useState(false);
+  const [showHeightAdjuster, setShowHeightAdjuster] = useState(false);
   const [tempSettings, setTempSettings] = useState<Partial<ChartConfig>>(chart);
+  const [currentHeight, setCurrentHeight] = useState(height);
 
   const handleMenuClick = (event: React.MouseEvent<HTMLElement>) => {
     setAnchorEl(event.currentTarget);
@@ -98,6 +107,25 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
     setShowIndicators(true);
     handleMenuClose();
   }, []);
+
+  const handleShowHeightAdjuster = useCallback(() => {
+    setShowHeightAdjuster(true);
+    handleMenuClose();
+  }, []);
+
+  const handleHeightChange = useCallback((newHeight: number | undefined) => {
+    onUpdate({ customHeight: newHeight });
+  }, [onUpdate]);
+
+  const handleResizeHandleDrag = useCallback((newHeight: number) => {
+    setCurrentHeight(newHeight);
+    onUpdate({ customHeight: newHeight });
+  }, [onUpdate, setCurrentHeight]);
+
+  // Update current height when prop changes
+  useEffect(() => {
+    setCurrentHeight(height);
+  }, [height]);
 
   const handleAddIndicator = useCallback((indicator: IndicatorConfig) => {
     const updatedIndicators = [...chart.indicators, indicator];
@@ -168,7 +196,7 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
       <Paper
         data-chart-id={chart.id}
         sx={{
-          height,
+          height: currentHeight,
           display: 'flex',
           flexDirection: 'column',
           position: 'relative',
@@ -226,10 +254,41 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
                 variant="filled"
               />
             )}
+
+            {/* Custom Height Indicator */}
+            {chart.customHeight && (
+              <Chip
+                label={`${chart.customHeight}px`}
+                size="small"
+                color="secondary"
+                variant="outlined"
+                sx={{
+                  fontSize: '0.7rem',
+                  height: 20,
+                }}
+              />
+            )}
           </Box>
 
           {/* Controls */}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            {/* Height Adjustment Button */}
+            <Tooltip title="Adjust Height">
+              <IconButton
+                size="small"
+                onClick={handleShowHeightAdjuster}
+                sx={{
+                  backgroundColor: chart.customHeight ? 'secondary.main' : 'transparent',
+                  color: chart.customHeight ? 'secondary.contrastText' : 'text.primary',
+                  '&:hover': {
+                    backgroundColor: chart.customHeight ? 'secondary.dark' : 'action.hover',
+                  }
+                }}
+              >
+                <HeightIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+
             {/* Technical Indicators Button - More Prominent */}
             <Tooltip title="Technical Indicators">
               <IconButton
@@ -275,13 +334,23 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
             symbol={chart.symbol}
             defaultTimeframe={chart.timeframe}
             availableTimeframes={availableTimeframes}
-            height={height - 48} // Use as min-height constraint
+            height={currentHeight - 48} // Use as min-height constraint
             showToolbar={false}
             enableRealTime={true}
             _onSymbolChange={(symbol) => onUpdate({ symbol })}
             indicators={chart.indicators}
           />
         </Box>
+
+        {/* Resize Handle */}
+        {!chart.isFullscreen && (
+          <ResizeHandle
+            onResize={handleResizeHandleDrag}
+            minHeight={baseHeight * 0.5}
+            maxHeight={baseHeight * 2.5}
+            currentHeight={currentHeight}
+          />
+        )}
 
         {/* Context Menu */}
         <Menu
@@ -297,6 +366,22 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
           <MenuItem onClick={handleShowSettings}>
             <SettingsIcon sx={{ mr: 1 }} fontSize="small" />
             Chart Settings
+          </MenuItem>
+          <MenuItem onClick={handleShowHeightAdjuster} sx={{
+            backgroundColor: chart.customHeight ? 'action.selected' : 'transparent'
+          }}>
+            <HeightIcon sx={{ mr: 1 }} fontSize="small" />
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+              <span>Adjust Height</span>
+              {chart.customHeight && (
+                <Chip
+                  label={`${chart.customHeight}px`}
+                  size="small"
+                  color="secondary"
+                  sx={{ ml: 1 }}
+                />
+              )}
+            </Box>
           </MenuItem>
           <MenuItem onClick={handleShowIndicators} sx={{
             backgroundColor: chart.indicators.length > 0 ? 'action.selected' : 'transparent'
@@ -413,6 +498,24 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setShowIndicators(false)} variant="contained">
+            Close
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Height Adjuster Dialog */}
+      <Dialog open={showHeightAdjuster} onClose={() => setShowHeightAdjuster(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>Chart Height Adjustment - {chart.symbol}</DialogTitle>
+        <DialogContent sx={{ p: 0 }}>
+          <ChartHeightAdjuster
+            currentHeight={chart.customHeight}
+            baseHeight={baseHeight}
+            columns={columns}
+            onChange={handleHeightChange}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setShowHeightAdjuster(false)} variant="contained">
             Close
           </Button>
         </DialogActions>

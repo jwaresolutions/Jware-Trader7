@@ -21,6 +21,7 @@ import Backtesting from './pages/Backtesting.tsx';
 
 // Test Components
 import ChartLayoutFixTest from './components/charts/ChartLayoutFixTest.tsx';
+import ResizeDragTest from './components/charts/ResizeDragTest.tsx';
 
 
 const History = () => (
@@ -209,6 +210,17 @@ function App() {
               <ProtectedRoute>
                 <Layout>
                   <ChartLayoutFixTest />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/resize-test"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <ResizeDragTest />
                 </Layout>
               </ProtectedRoute>
             }
