@@ -8,6 +8,7 @@ export { default as IndicatorPanel } from './IndicatorPanel';
 export { PerformanceChart } from './PerformanceChart';
 export { default as ChartGrid } from './ChartGrid';
 export { default as ChartGridItem } from './ChartGridItem';
+export { default as ChartStats } from './ChartStats';
 
 export type { ChartDataPoint, IndicatorSettings, AllIndicatorSettings, ChartConfig, ChartGridProps, MarketType, TimeframeOption, AggregationType } from '../../types/chart';
 export type { Timeframe } from './TimeframeSelector';

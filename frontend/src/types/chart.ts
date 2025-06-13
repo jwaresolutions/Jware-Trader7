@@ -54,14 +54,16 @@ export interface VisualizationSettings {
   lineWidth?: number;
   opacity?: number;
   style?: 'solid' | 'dashed' | 'dotted';
+  showValues?: boolean;
 }
 
 export interface IndicatorConfig {
+  id: string;
   type: string;
   parameters: Record<string, any>;
   subChart: boolean;
   visualization: VisualizationSettings;
-  enabled: boolean;
+  enabled?: boolean;
 }
 
 export interface ChartConfig {

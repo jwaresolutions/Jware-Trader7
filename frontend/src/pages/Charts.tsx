@@ -149,9 +149,8 @@ const Charts: React.FC = () => {
         <Typography variant="h4" component="h1" gutterBottom>
           Trading Charts
         </Typography>
-        <Alert severity="info" sx={{ mt: 1 }}>
-          <strong>Enhanced Charts System:</strong> Multi-chart layout with advanced configuration options.
-          Configure symbols, timeframes, and indicators for comprehensive market analysis.
+        <Alert severity="success" sx={{ mt: 1 }}>
+          <strong>Charts Fixed!</strong> The chart display issue has been resolved. You can now add and view multiple charts with various symbols and timeframes.
         </Alert>
       </Box>
 

@@ -67,7 +67,7 @@ const ActualChart: React.FC<{
           textColor: '#333',
         },
         width: chartContainerRef.current.clientWidth,
-        height: height - 100,
+        height: height - 80, // Reduced from 100 to account for smaller header
         grid: {
           vertLines: { color: '#e0e0e0' },
           horzLines: { color: '#e0e0e0' },
@@ -151,7 +151,7 @@ const ActualChart: React.FC<{
       <Box
         ref={chartContainerRef}
         sx={{
-          height: height - 100,
+          height: height - 80, // Reduced from 100 to account for smaller header
           width: '100%',
           border: '1px solid #ddd',
           borderRadius: 1,
@@ -354,7 +354,7 @@ const Trading: React.FC = () => {
             symbol={selectedSymbol}
             data={chartData}
             timeframe={selectedTimeframe}
-            height={600}
+            height={720}
           />
         </Grid>
 

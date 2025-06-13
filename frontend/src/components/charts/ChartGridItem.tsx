@@ -24,9 +24,11 @@ import {
   Fullscreen as FullscreenIcon,
   Close as CloseIcon,
   Settings as SettingsIcon,
+  TrendingUp as TrendingUpIcon,
 } from '@mui/icons-material';
-import { ChartConfig, MarketType, TimeframeOption, AggregationType } from '../../types/chart';
+import { ChartConfig, MarketType, TimeframeOption, AggregationType, IndicatorConfig } from '../../types/chart';
 import ChartContainer from './ChartContainer.tsx';
+import SubChartManager from './SubChartManager.tsx';
 
 interface ChartGridItemProps {
   chart: ChartConfig;
@@ -51,6 +53,7 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
 }) => {
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showIndicators, setShowIndicators] = useState(false);
   const [tempSettings, setTempSettings] = useState<Partial<ChartConfig>>(chart);
 
   const handleMenuClick = (event: React.MouseEvent<HTMLElement>) => {
@@ -88,6 +91,28 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
     setShowSettings(true);
     handleMenuClose();
   }, [chart]);
+
+  const handleShowIndicators = useCallback(() => {
+    setShowIndicators(true);
+    handleMenuClose();
+  }, []);
+
+  const handleAddIndicator = useCallback((indicator: IndicatorConfig) => {
+    const updatedIndicators = [...chart.indicators, indicator];
+    onUpdate({ indicators: updatedIndicators });
+  }, [chart.indicators, onUpdate]);
+
+  const handleRemoveIndicator = useCallback((indicatorId: string) => {
+    const updatedIndicators = chart.indicators.filter(ind => ind.id !== indicatorId);
+    onUpdate({ indicators: updatedIndicators });
+  }, [chart.indicators, onUpdate]);
+
+  const handleUpdateIndicator = useCallback((indicatorId: string, updates: Partial<IndicatorConfig>) => {
+    const updatedIndicators = chart.indicators.map(ind =>
+      ind.id === indicatorId ? { ...ind, ...updates } : ind
+    );
+    onUpdate({ indicators: updatedIndicators });
+  }, [chart.indicators, onUpdate]);
 
   const handleRemove = useCallback(() => {
     onRemove();
@@ -214,7 +239,7 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
             symbol={chart.symbol}
             defaultTimeframe={chart.timeframe}
             availableTimeframes={availableTimeframes}
-            height={height - 48} // Subtract header height
+            height={height - 48} // ChartContainer will handle ChartStats space internally
             showToolbar={false}
             enableRealTime={true}
             _onSymbolChange={(symbol) => onUpdate({ symbol })}
@@ -230,6 +255,10 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
           <MenuItem onClick={handleShowSettings}>
             <SettingsIcon sx={{ mr: 1 }} fontSize="small" />
             Chart Settings
+          </MenuItem>
+          <MenuItem onClick={handleShowIndicators}>
+            <TrendingUpIcon sx={{ mr: 1 }} fontSize="small" />
+            Technical Indicators
           </MenuItem>
           <MenuItem onClick={handleFullscreen}>
             <FullscreenIcon sx={{ mr: 1 }} fontSize="small" />
@@ -312,6 +341,25 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
           <Button onClick={handleSettingsClose}>Cancel</Button>
           <Button onClick={handleSettingsSave} variant="contained">
             Apply Changes
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Indicators Dialog */}
+      <Dialog open={showIndicators} onClose={() => setShowIndicators(false)} maxWidth="lg" fullWidth>
+        <DialogTitle>Technical Indicators - {chart.symbol}</DialogTitle>
+        <DialogContent>
+          <SubChartManager
+            indicators={chart.indicators}
+            onAddIndicator={handleAddIndicator}
+            onRemoveIndicator={handleRemoveIndicator}
+            onUpdateIndicator={handleUpdateIndicator}
+            height={400}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setShowIndicators(false)} variant="contained">
+            Close
           </Button>
         </DialogActions>
       </Dialog>

@@ -14,6 +14,8 @@ import useWebSocket from '../../hooks/useWebSocket.ts';
 import useIndicators from '../../hooks/useIndicators.ts';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../store/store';
+import { RealisticMarketDataGenerator } from '../../services/mockMarketData.ts';
+import ChartStats from './ChartStats.tsx';
 
 interface ChartContainerProps {
   symbol: string;
@@ -172,51 +174,64 @@ const ChartContainer: React.FC<ChartContainerProps> = ({
     }
   }, [wsError]);
 
-  // Generate sample data for demonstration
+  // Generate realistic market data for demonstration
   useEffect(() => {
-    // Always generate sample data for the symbol
-    const sampleData: ChartDataPoint[] = [];
-    const basePrice = symbol === 'AAPL' ? 175 :
-                     symbol === 'GOOGL' ? 2800 :
-                     symbol === 'MSFT' ? 380 :
-                     symbol === 'BTCUSD' ? 45000 :
-                     symbol === 'ETHUSD' ? 2500 : 150;
+    console.log(`Generating realistic market data for ${symbol} (${selectedTimeframe})`);
     
-    const now = Date.now();
-    const timeframeMinutes = selectedTimeframe === '1min' ? 1 :
-                            selectedTimeframe === '5min' ? 5 :
-                            selectedTimeframe === '15min' ? 15 :
-                            selectedTimeframe === '30min' ? 30 :
-                            selectedTimeframe === '1hour' ? 60 :
-                            selectedTimeframe === '4hour' ? 240 : 1440;
-
-    for (let i = 100; i >= 0; i--) {
-      const time = (now - i * timeframeMinutes * 60 * 1000) / 1000;
-      const open = basePrice + (Math.random() - 0.5) * basePrice * 0.1;
-      const change = (Math.random() - 0.5) * 0.02;
-      const close = open * (1 + change);
-      const high = Math.max(open, close) * (1 + Math.random() * 0.01);
-      const low = Math.min(open, close) * (1 - Math.random() * 0.01);
-      const volume = Math.floor(Math.random() * 1000000);
-
-      sampleData.push({
-        time: time as Time,
-        open: Number(open.toFixed(2)),
-        high: Number(high.toFixed(2)),
-        low: Number(low.toFixed(2)),
-        close: Number(close.toFixed(2)),
-        volume,
+    try {
+      // Generate realistic data using the new service
+      const realisticData = RealisticMarketDataGenerator.generateRealisticData(
+        symbol,
+        selectedTimeframe,
+        100 // Generate 100 data points
+      );
+      
+      console.log(`Generated ${realisticData.length} realistic data points for ${symbol}:`, {
+        firstBar: realisticData[0],
+        lastBar: realisticData[realisticData.length - 1],
+        sampleVolume: realisticData.slice(-5).map(d => d.volume),
+        priceRange: {
+          min: Math.min(...realisticData.map(d => d.low)),
+          max: Math.max(...realisticData.map(d => d.high))
+        }
       });
+      
+      setChartData(realisticData);
+    } catch (error) {
+      console.error('Error generating realistic market data:', error);
+      
+      // Fallback to simple data if there's an error
+      const fallbackData: ChartDataPoint[] = [];
+      const basePrice = 100;
+      const now = Date.now();
+      
+      for (let i = 10; i >= 0; i--) {
+        const time = (now - i * 60 * 60 * 1000) / 1000;
+        const price = basePrice + (Math.random() - 0.5) * 10;
+        
+        fallbackData.push({
+          time: time as Time,
+          open: price,
+          high: price * 1.01,
+          low: price * 0.99,
+          close: price,
+          volume: 1000000,
+        });
+      }
+      
+      setChartData(fallbackData);
     }
-    console.log('ChartContainer generated', sampleData.length, 'data points for', symbol);
-    setChartData(sampleData);
   }, [selectedTimeframe, symbol]);
 
   const chartHeight = isFullscreen ? '100vh' : height;
   const toolbarHeight = showToolbar ? 48 : 0;
-  const actualChartHeight = chartHeight === '100vh' ? 
-    `calc(100vh - ${toolbarHeight}px)` : 
-    typeof chartHeight === 'number' ? chartHeight - toolbarHeight : chartHeight;
+  const chartStatsHeight = (chartData.length > 0 && !isLoading) ? 90 : 0; // ChartStats takes ~90px with improved spacing
+  const totalReservedHeight = toolbarHeight + chartStatsHeight;
+  
+  const actualChartHeight = chartHeight === '100vh' ?
+    `calc(100vh - ${totalReservedHeight}px)` :
+    typeof chartHeight === 'number' ? chartHeight - totalReservedHeight :
+    `calc(${chartHeight} - ${totalReservedHeight}px)`;
 
   return (
     <Box 
@@ -247,15 +262,17 @@ const ChartContainer: React.FC<ChartContainerProps> = ({
         />
       )}
 
+      {/* Market Data Statistics */}
+      {chartData.length > 0 && !isLoading && (
+        <ChartStats data={chartData} symbol={symbol} />
+      )}
+
       <TradingChart
         symbol={symbol}
         data={chartData}
         _timeframe={selectedTimeframe}
         isLoading={isLoading}
-        height={typeof actualChartHeight === 'string' ?
-          parseInt(actualChartHeight.replace(/\D/g, '')) || 400 :
-          actualChartHeight
-        }
+        height={actualChartHeight}
       />
 
       {/* Indicator Panel */}
