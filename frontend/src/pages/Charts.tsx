@@ -152,6 +152,9 @@ const Charts: React.FC = () => {
         <Alert severity="success" sx={{ mt: 1 }}>
           <strong>Charts Fixed!</strong> The chart display issue has been resolved. You can now add and view multiple charts with various symbols and timeframes.
         </Alert>
+        <Alert severity="info" sx={{ mt: 1 }}>
+          <strong>Test RSI/MACD Sub-Charts:</strong> Add a chart, then click the chart indicators button (📊) to add RSI and MACD indicators. The sub-charts will display below the main candlestick chart with proper height calculations.
+        </Alert>
       </Box>
 
       {/* Chart Grid */}

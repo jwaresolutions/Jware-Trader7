@@ -19,6 +19,9 @@ import LoginPage from './pages/LoginPage.tsx';
 import Strategies from './pages/Strategies.tsx';
 import Backtesting from './pages/Backtesting.tsx';
 
+// Test Components
+import ChartLayoutFixTest from './components/charts/ChartLayoutFixTest.tsx';
+
 
 const History = () => (
   <div>
@@ -195,6 +198,17 @@ function App() {
               <ProtectedRoute>
                 <Layout>
                   <Notifications />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/chart-test"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <ChartLayoutFixTest />
                 </Layout>
               </ProtectedRoute>
             }

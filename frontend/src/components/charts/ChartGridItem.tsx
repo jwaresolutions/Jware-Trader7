@@ -270,12 +270,12 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
         </Box>
 
         {/* Chart Content */}
-        <Box sx={{ flex: 1, overflow: 'hidden' }}>
+        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
           <ChartContainer
             symbol={chart.symbol}
             defaultTimeframe={chart.timeframe}
             availableTimeframes={availableTimeframes}
-            height={height - 48} // ChartContainer will handle ChartStats space internally
+            height={height - 48} // Use as min-height constraint
             showToolbar={false}
             enableRealTime={true}
             _onSymbolChange={(symbol) => onUpdate({ symbol })}

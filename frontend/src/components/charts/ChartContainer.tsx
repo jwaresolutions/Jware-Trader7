@@ -8,7 +8,7 @@ import {
 import { Time } from 'lightweight-charts';
 import TradingChart from './TradingChart.tsx';
 import ChartToolbar from './ChartToolbar.tsx';
-import { ChartDataPoint } from '../../types/chart';
+import { ChartDataPoint, IndicatorConfig } from '../../types/chart';
 import IndicatorPanel from './IndicatorPanel.tsx';
 import useWebSocket from '../../hooks/useWebSocket.ts';
 import useIndicators from '../../hooks/useIndicators.ts';
@@ -25,7 +25,7 @@ interface ChartContainerProps {
   showToolbar?: boolean;
   enableRealTime?: boolean;
   _onSymbolChange?: (symbol: string) => void;
-  indicators?: any[];
+  indicators?: IndicatorConfig[];
 }
 
 const ChartContainer: React.FC<ChartContainerProps> = ({
@@ -225,27 +225,35 @@ const ChartContainer: React.FC<ChartContainerProps> = ({
     }
   }, [selectedTimeframe, symbol]);
 
-  const chartHeight = isFullscreen ? '100vh' : height;
+  // Simplified height calculation - let components size naturally
   const toolbarHeight = showToolbar ? 48 : 0;
-  const chartStatsHeight = (chartData.length > 0 && !isLoading) ? 90 : 0; // ChartStats takes ~90px with improved spacing
+  const chartStatsHeight = (chartData.length > 0 && !isLoading) ? 90 : 0;
   const totalReservedHeight = toolbarHeight + chartStatsHeight;
   
-  const actualChartHeight = chartHeight === '100vh' ?
+  // Use natural container height with min-height constraint
+  const minHeight = typeof height === 'number' ? height : 500;
+  const containerHeight = isFullscreen ? '100vh' : 'auto';
+  const containerMinHeight = isFullscreen ? '100vh' : `${minHeight}px`;
+  
+  // For chart height, use flexible sizing
+  const actualChartHeight = isFullscreen ?
     `calc(100vh - ${totalReservedHeight}px)` :
-    typeof chartHeight === 'number' ? chartHeight - totalReservedHeight :
-    `calc(${chartHeight} - ${totalReservedHeight}px)`;
+    `calc(100% - ${totalReservedHeight}px)`;
 
   return (
-    <Box 
+    <Box
       ref={chartContainerRef}
-      sx={{ 
+      sx={{
         width: '100%',
-        height: isFullscreen ? '100vh' : 'auto',
+        height: containerHeight,
+        minHeight: containerMinHeight,
         position: isFullscreen ? 'fixed' : 'relative',
         top: isFullscreen ? 0 : 'auto',
         left: isFullscreen ? 0 : 'auto',
         zIndex: isFullscreen ? 9999 : 'auto',
         backgroundColor: theme.palette.background.paper,
+        display: 'flex',
+        flexDirection: 'column',
       }}
     >
       {showToolbar && (

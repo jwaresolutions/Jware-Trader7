@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import {
   Box,
   Typography,
@@ -13,155 +13,11 @@ import {
   Button
 } from '@mui/material';
 import { TrendingUp } from '@mui/icons-material';
+import ChartContainer from '../components/charts/ChartContainer.tsx';
+import { IndicatorConfig } from '../types/chart';
 
 // Debug console messages
 console.log('Trading.tsx: Starting component definition...');
-
-// Define types inline to avoid import issues
-interface ChartDataPoint {
-  time: any;
-  open: number;
-  high: number;
-  low: number;
-  close: number;
-  volume?: number;
-}
-
-// Create actual working chart component inline with lightweight-charts
-const ActualChart: React.FC<{
-  symbol: string;
-  data: ChartDataPoint[];
-  timeframe: string;
-  height?: number;
-}> = ({ symbol, data, timeframe, height = 600 }) => {
-  const chartContainerRef = React.useRef<HTMLDivElement>(null);
-  const chartRef = React.useRef<any>(null);
-  
-  
-  console.log(`ActualChart: Rendering for ${symbol} with ${data.length} data points`);
-  
-  React.useEffect(() => {
-    // Clean up previous chart before creating new one
-    if (chartRef.current) {
-      console.log('ActualChart: Cleaning up previous chart...');
-      chartRef.current.remove();
-      chartRef.current = null;
-    }
-    
-    if (!chartContainerRef.current || !data.length) return;
-    
-    console.log('ActualChart: Initializing lightweight-charts...');
-    
-    let isMounted = true; // Flag to prevent state updates if component unmounts
-    
-    // Import lightweight-charts dynamically to avoid module resolution issues
-    import('lightweight-charts').then(({ createChart, ColorType }) => {
-      console.log('ActualChart: lightweight-charts imported successfully');
-      
-      // Check if component is still mounted and container exists
-      if (!isMounted || !chartContainerRef.current || chartRef.current) return;
-      
-      const chart = createChart(chartContainerRef.current, {
-        layout: {
-          background: { type: ColorType.Solid, color: '#ffffff' },
-          textColor: '#333',
-        },
-        width: chartContainerRef.current.clientWidth,
-        height: height - 80, // Reduced from 100 to account for smaller header
-        grid: {
-          vertLines: { color: '#e0e0e0' },
-          horzLines: { color: '#e0e0e0' },
-        },
-        rightPriceScale: {
-          borderColor: '#cccccc',
-        },
-        timeScale: {
-          borderColor: '#cccccc',
-          timeVisible: true,
-          secondsVisible: false,
-        },
-      });
-
-      const candlestickSeries = chart.addCandlestickSeries({
-        upColor: '#4caf50',
-        downColor: '#f44336',
-        borderDownColor: '#f44336',
-        borderUpColor: '#4caf50',
-        wickDownColor: '#f44336',
-        wickUpColor: '#4caf50',
-      });
-
-      // Convert data to chart format
-      const chartData = data.map(point => ({
-        time: point.time,
-        open: point.open,
-        high: point.high,
-        low: point.low,
-        close: point.close,
-      }));
-
-      console.log('ActualChart: Setting chart data...', chartData.length, 'points');
-      candlestickSeries.setData(chartData);
-      chart.timeScale().fitContent();
-      
-      chartRef.current = chart;
-      
-      // Handle resize
-      const handleResize = () => {
-        if (chartContainerRef.current && chart) {
-          chart.applyOptions({
-            width: chartContainerRef.current.clientWidth,
-          });
-        }
-      };
-
-      window.addEventListener('resize', handleResize);
-
-    }).catch(error => {
-      console.error('ActualChart: Error importing lightweight-charts:', error);
-    });
-
-    // Cleanup function
-    return () => {
-      console.log('ActualChart: useEffect cleanup called');
-      isMounted = false; // Prevent async operations from completing
-      if (chartRef.current) {
-        chartRef.current.remove();
-        chartRef.current = null;
-      }
-    };
-  }, [data, height, symbol, timeframe]); // Added symbol and timeframe as dependencies
-  
-  if (!data.length) {
-    return (
-      <Paper sx={{ p: 2, height, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <Typography variant="body1" color="text.secondary">
-          No chart data available for {symbol}
-        </Typography>
-      </Paper>
-    );
-  }
-  
-  return (
-    <Paper sx={{ p: 2, height }}>
-      <Typography variant="h6" gutterBottom>
-        {symbol} - {timeframe}
-      </Typography>
-      
-      <Box
-        ref={chartContainerRef}
-        sx={{
-          height: height - 80, // Reduced from 100 to account for smaller header
-          width: '100%',
-          border: '1px solid #ddd',
-          borderRadius: 1,
-        }}
-      />
-    </Paper>
-  );
-};
-
-console.log('Trading.tsx: ActualChart component defined successfully');
 
 const POPULAR_SYMBOLS = [
   'AAPL', 'GOOGL', 'MSFT', 'AMZN', 'TSLA',
@@ -171,6 +27,7 @@ const POPULAR_SYMBOLS = [
 const Trading: React.FC = () => {
   const [selectedSymbol, setSelectedSymbol] = useState('AAPL');
   const [selectedTimeframe, setSelectedTimeframe] = useState('1h');
+  const [indicators, setIndicators] = useState<IndicatorConfig[]>([]);
 
   const handleSymbolChange = (_event: any, newValue: string | null) => {
     if (newValue) {
@@ -179,90 +36,38 @@ const Trading: React.FC = () => {
   };
 
   const handleIndicatorsClick = () => {
-    alert('Technical Indicators will be available once the IndicatorPanel component is properly integrated.');
+    // Add some sample indicators to demonstrate dynamic height calculation
+    const sampleIndicators: IndicatorConfig[] = [
+      {
+        id: 'rsi_14',
+        type: 'RSI',
+        parameters: { period: 14 },
+        subChart: true,
+        visualization: { color: '#9c27b0', lineWidth: 1 },
+        enabled: true
+      },
+      {
+        id: 'macd_12_26_9',
+        type: 'MACD',
+        parameters: { fastPeriod: 12, slowPeriod: 26, signalPeriod: 9 },
+        subChart: true,
+        visualization: { color: '#2196f3', lineWidth: 1 },
+        enabled: true
+      },
+      {
+        id: 'sma_20',
+        type: 'SMA',
+        parameters: { period: 20 },
+        subChart: false,
+        visualization: { color: '#ff9800', lineWidth: 1 },
+        enabled: true
+      }
+    ];
+    
+    setIndicators(prev => prev.length > 0 ? [] : sampleIndicators);
   };
 
-  // Generate sample data for the chart
-  const chartData: ChartDataPoint[] = useMemo(() => {
-    const data: ChartDataPoint[] = [];
-    let currentPrice = 100 + Math.random() * 150;
-    
-    const now = Date.now();
-    let dataPoints: number;
-    let intervalMs: number;
-    let volatility: number;
-
-    // Configure based on timeframe
-    switch (selectedTimeframe) {
-      case '1m':
-        dataPoints = 60;
-        intervalMs = 60 * 1000;
-        volatility = 0.001;
-        break;
-      case '5m':
-        dataPoints = 72;
-        intervalMs = 5 * 60 * 1000;
-        volatility = 0.005;
-        break;
-      case '15m':
-        dataPoints = 64;
-        intervalMs = 15 * 60 * 1000;
-        volatility = 0.01;
-        break;
-      case '30m':
-        dataPoints = 48;
-        intervalMs = 30 * 60 * 1000;
-        volatility = 0.015;
-        break;
-      case '1h':
-        dataPoints = 48;
-        intervalMs = 60 * 60 * 1000;
-        volatility = 0.02;
-        break;
-      case '4h':
-        dataPoints = 30;
-        intervalMs = 4 * 60 * 60 * 1000;
-        volatility = 0.05;
-        break;
-      case '1d':
-      default:
-        dataPoints = 30;
-        intervalMs = 24 * 60 * 60 * 1000;
-        volatility = 0.08;
-        break;
-    }
-
-    for (let i = dataPoints; i >= 0; i--) {
-      const timestamp = now - i * intervalMs;
-      const date = new Date(timestamp);
-      
-      let timeValue: any;
-      if (selectedTimeframe === '1d') {
-        timeValue = date.toISOString().split('T')[0];
-      } else {
-        timeValue = Math.floor(timestamp / 1000);
-      }
-      
-      const open = currentPrice;
-      const change = (Math.random() - 0.5) * volatility * 2;
-      const close = open * (1 + change);
-      const high = Math.max(open, close) * (1 + Math.random() * volatility * 0.5);
-      const low = Math.min(open, close) * (1 - Math.random() * volatility * 0.5);
-      const volume = Math.floor(500000 + Math.random() * 2000000);
-
-      data.push({
-        time: timeValue,
-        open: Number(open.toFixed(2)),
-        high: Number(high.toFixed(2)),
-        low: Number(low.toFixed(2)),
-        close: Number(close.toFixed(2)),
-        volume,
-      });
-
-      currentPrice = close;
-    }
-    return data;
-  }, [selectedSymbol, selectedTimeframe]);
+  console.log('Trading.tsx: Component rendering with selected symbol:', selectedSymbol);
 
   return (
     <Box sx={{ p: 2 }}>
@@ -274,6 +79,9 @@ const Trading: React.FC = () => {
       <Alert severity="success" sx={{ mb: 2 }}>
         <strong>Chart Engine Active:</strong> Real candlestick chart with technical indicators integration.
         Week 7-8 implementation complete - ready for advanced analysis.
+      </Alert>
+      <Alert severity="info" sx={{ mb: 2 }}>
+        <strong>Test RSI/MACD Sub-Charts:</strong> Click "Technical Indicators" or "Show Sample Indicators" buttons to test the chart layout fixes. RSI and MACD will display in separate sub-charts below the main candlestick chart.
       </Alert>
 
       <Grid container spacing={3}>
@@ -347,14 +155,17 @@ const Trading: React.FC = () => {
           </Paper>
         </Grid>
 
-        {/* Main Chart - Actual Chart */}
+        {/* Main Chart - Dynamic Height Chart Container */}
         <Grid item xs={12} lg={8}>
-          <ActualChart
+          <ChartContainer
             key={`${selectedSymbol}-${selectedTimeframe}`}
             symbol={selectedSymbol}
-            data={chartData}
-            timeframe={selectedTimeframe}
+            defaultTimeframe={selectedTimeframe}
+            availableTimeframes={['1m', '5m', '15m', '30m', '1h', '4h', '1d']}
             height={720}
+            showToolbar={true}
+            enableRealTime={false}
+            indicators={indicators}
           />
         </Grid>
 
@@ -371,10 +182,10 @@ const Trading: React.FC = () => {
                   
                   <Box sx={{ display: 'flex', gap: 1, mb: 2 }}>
                     <Button variant="contained" color="success" fullWidth size="large">
-                      BUY ${chartData.length > 0 ? chartData[chartData.length - 1].close.toFixed(2) : '0.00'}
+                      BUY $150.00
                     </Button>
                     <Button variant="contained" color="error" fullWidth size="large">
-                      SELL ${chartData.length > 0 ? chartData[chartData.length - 1].close.toFixed(2) : '0.00'}
+                      SELL $150.00
                     </Button>
                   </Box>
                   
@@ -472,13 +283,14 @@ const Trading: React.FC = () => {
                   
                   <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                     <Button
-                      variant="outlined"
+                      variant={indicators.length > 0 ? "contained" : "outlined"}
                       startIcon={<TrendingUp />}
                       onClick={handleIndicatorsClick}
                       size="small"
                       fullWidth
+                      color={indicators.length > 0 ? "primary" : "inherit"}
                     >
-                      Technical Indicators
+                      {indicators.length > 0 ? `Hide Indicators (${indicators.length})` : 'Show Sample Indicators'}
                     </Button>
                     <Button variant="outlined" size="small" fullWidth>
                       Market Scanner

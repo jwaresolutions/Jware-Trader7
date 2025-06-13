@@ -41,9 +41,11 @@ const ChartGrid: React.FC<ChartGridProps> = ({
     onColumnsChange(Math.min(newColumns, maxColumns));
   }, [onColumnsChange, maxColumns]);
 
-  // Calculate grid spacing and chart dimensions - Increased heights to accommodate ChartStats
+  // Calculate grid spacing - simpler approach
   const gridSpacing = actualColumns === 1 ? 3 : actualColumns === 2 ? 2 : 1;
-  const chartHeight = actualColumns === 1 ? 720 : actualColumns === 2 ? 620 : 520;
+  
+  // Use consistent height for all charts - let them size naturally with min-height
+  const baseChartHeight = actualColumns === 1 ? 600 : actualColumns === 2 ? 500 : 450;
 
   // Determine where to place the "Add Chart" button
   const shouldCenterAddButton = charts.length === 0;
@@ -121,7 +123,7 @@ const ChartGrid: React.FC<ChartGridProps> = ({
             >
               <ChartGridItem
                 chart={chart}
-                height={chartHeight}
+                height={baseChartHeight}
                 onRemove={() => onRemoveChart(chart.id)}
                 onUpdate={(updates) => onUpdateChart(chart.id, updates)}
               />
@@ -137,7 +139,7 @@ const ChartGrid: React.FC<ChartGridProps> = ({
           >
             <Paper
               sx={{
-                height: chartHeight,
+                height: baseChartHeight,
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
