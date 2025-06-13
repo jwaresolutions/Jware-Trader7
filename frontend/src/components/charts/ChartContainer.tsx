@@ -25,6 +25,7 @@ interface ChartContainerProps {
   showToolbar?: boolean;
   enableRealTime?: boolean;
   _onSymbolChange?: (symbol: string) => void;
+  indicators?: any[];
 }
 
 const ChartContainer: React.FC<ChartContainerProps> = ({
@@ -34,7 +35,8 @@ const ChartContainer: React.FC<ChartContainerProps> = ({
   height = 500,
   showToolbar = true,
   enableRealTime = true,
-  _onSymbolChange
+  _onSymbolChange,
+  indicators = []
 }) => {
   const theme = useTheme();
   const chartContainerRef = useRef<HTMLDivElement>(null);
@@ -273,6 +275,7 @@ const ChartContainer: React.FC<ChartContainerProps> = ({
         _timeframe={selectedTimeframe}
         isLoading={isLoading}
         height={actualChartHeight}
+        indicators={indicators}
       />
 
       {/* Indicator Panel */}

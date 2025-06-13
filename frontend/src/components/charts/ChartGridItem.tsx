@@ -18,6 +18,7 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
+  Tooltip,
 } from '@mui/material';
 import {
   MoreVert as MoreVertIcon,
@@ -25,6 +26,7 @@ import {
   Close as CloseIcon,
   Settings as SettingsIcon,
   TrendingUp as TrendingUpIcon,
+  ShowChart as ShowChartIcon,
 } from '@mui/icons-material';
 import { ChartConfig, MarketType, TimeframeOption, AggregationType, IndicatorConfig } from '../../types/chart';
 import ChartContainer from './ChartContainer.tsx';
@@ -214,22 +216,56 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
               size="small"
               variant="outlined"
             />
+            
+            {/* Indicators Count */}
+            {chart.indicators.length > 0 && (
+              <Chip
+                label={`${chart.indicators.length} indicators`}
+                size="small"
+                color="primary"
+                variant="filled"
+              />
+            )}
           </Box>
 
           {/* Controls */}
-          <Box sx={{ display: 'flex', alignItems: 'center' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            {/* Technical Indicators Button - More Prominent */}
+            <Tooltip title="Technical Indicators">
+              <IconButton
+                size="small"
+                onClick={handleShowIndicators}
+                sx={{
+                  backgroundColor: chart.indicators.length > 0 ? 'primary.main' : 'transparent',
+                  color: chart.indicators.length > 0 ? 'primary.contrastText' : 'text.primary',
+                  '&:hover': {
+                    backgroundColor: chart.indicators.length > 0 ? 'primary.dark' : 'action.hover',
+                  }
+                }}
+              >
+                <ShowChartIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+
             {chart.isFullscreen ? (
-              <IconButton size="small" onClick={handleFullscreen}>
-                <CloseIcon />
-              </IconButton>
+              <Tooltip title="Exit Fullscreen">
+                <IconButton size="small" onClick={handleFullscreen}>
+                  <CloseIcon />
+                </IconButton>
+              </Tooltip>
             ) : (
-              <IconButton size="small" onClick={handleFullscreen}>
-                <FullscreenIcon />
-              </IconButton>
+              <Tooltip title="Fullscreen">
+                <IconButton size="small" onClick={handleFullscreen}>
+                  <FullscreenIcon />
+                </IconButton>
+              </Tooltip>
             )}
-            <IconButton size="small" onClick={handleMenuClick}>
-              <MoreVertIcon />
-            </IconButton>
+            
+            <Tooltip title="More Options">
+              <IconButton size="small" onClick={handleMenuClick}>
+                <MoreVertIcon />
+              </IconButton>
+            </Tooltip>
           </Box>
         </Box>
 
@@ -243,6 +279,7 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
             showToolbar={false}
             enableRealTime={true}
             _onSymbolChange={(symbol) => onUpdate({ symbol })}
+            indicators={chart.indicators}
           />
         </Box>
 
@@ -251,18 +288,35 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
           anchorEl={anchorEl}
           open={Boolean(anchorEl)}
           onClose={handleMenuClose}
+          PaperProps={{
+            sx: {
+              minWidth: 200,
+            }
+          }}
         >
           <MenuItem onClick={handleShowSettings}>
             <SettingsIcon sx={{ mr: 1 }} fontSize="small" />
             Chart Settings
           </MenuItem>
-          <MenuItem onClick={handleShowIndicators}>
+          <MenuItem onClick={handleShowIndicators} sx={{
+            backgroundColor: chart.indicators.length > 0 ? 'action.selected' : 'transparent'
+          }}>
             <TrendingUpIcon sx={{ mr: 1 }} fontSize="small" />
-            Technical Indicators
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+              <span>Technical Indicators</span>
+              {chart.indicators.length > 0 && (
+                <Chip
+                  label={chart.indicators.length}
+                  size="small"
+                  color="primary"
+                  sx={{ ml: 1, minWidth: 24 }}
+                />
+              )}
+            </Box>
           </MenuItem>
           <MenuItem onClick={handleFullscreen}>
             <FullscreenIcon sx={{ mr: 1 }} fontSize="small" />
-            Fullscreen
+            {chart.isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
           </MenuItem>
           <Divider />
           <MenuItem onClick={handleRemove} sx={{ color: 'error.main' }}>

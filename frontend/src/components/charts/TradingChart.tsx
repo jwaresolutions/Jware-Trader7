@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useCallback } from 'react';
 import { Paper, Typography, Box, Alert } from '@mui/material';
 import { createChart, ColorType, Time } from 'lightweight-charts';
-import { ChartDataPoint } from '../../types/chart';
+import { ChartDataPoint, IndicatorConfig } from '../../types/chart';
+import TechnicalIndicatorsService from '../../services/technicalIndicators.ts';
 
 interface TradingChartProps {
   symbol: string;
@@ -9,7 +10,82 @@ interface TradingChartProps {
   _timeframe: string;
   isLoading?: boolean;
   height?: number | string;
+  indicators?: IndicatorConfig[];
 }
+
+// Helper function to add indicators to chart
+const addIndicatorToChart = (chart: any, indicator: IndicatorConfig, ohlcvData: any[], chartData: any[]) => {
+  const { close } = TechnicalIndicatorsService.extractOHLCVArrays(ohlcvData);
+  
+  switch (indicator.type) {
+    case 'SMA':
+      const smaData = TechnicalIndicatorsService.calculateSMA(close, indicator.parameters.period || 20);
+      if (smaData.length > 0) {
+        const smaSeries = chart.addLineSeries({
+          color: indicator.visualization.color || '#2196f3',
+          lineWidth: indicator.visualization.lineWidth || 1,
+          title: `SMA(${indicator.parameters.period || 20})`,
+        });
+        const smaChartData = smaData.map((point, index) => ({
+          time: chartData[chartData.length - smaData.length + index]?.time || point.time,
+          value: point.value,
+        }));
+        smaSeries.setData(smaChartData);
+      }
+      break;
+      
+    case 'EMA':
+      const emaData = TechnicalIndicatorsService.calculateEMA(close, indicator.parameters.period || 20);
+      if (emaData.length > 0) {
+        const emaSeries = chart.addLineSeries({
+          color: indicator.visualization.color || '#ff9800',
+          lineWidth: indicator.visualization.lineWidth || 1,
+          title: `EMA(${indicator.parameters.period || 20})`,
+        });
+        const emaChartData = emaData.map((point, index) => ({
+          time: chartData[chartData.length - emaData.length + index]?.time || point.time,
+          value: point.value,
+        }));
+        emaSeries.setData(emaChartData);
+      }
+      break;
+      
+    case 'RSI':
+      if (indicator.subChart) {
+        const rsiData = TechnicalIndicatorsService.calculateRSI(close, indicator.parameters.period || 14);
+        if (rsiData.length > 0) {
+          const rsiSeries = chart.addLineSeries({
+            color: indicator.visualization.color || '#9c27b0',
+            lineWidth: indicator.visualization.lineWidth || 1,
+            title: `RSI(${indicator.parameters.period || 14})`,
+            priceScaleId: 'rsi',
+          });
+          
+          // Configure RSI price scale
+          chart.priceScale('rsi').applyOptions({
+            scaleMargins: {
+              top: 0.1,
+              bottom: 0.1,
+            },
+            autoScale: false,
+            mode: 0, // Normal mode
+            min: 0,
+            max: 100,
+          });
+          
+          const rsiChartData = rsiData.map((point, index) => ({
+            time: chartData[chartData.length - rsiData.length + index]?.time || point.time,
+            value: point.value,
+          }));
+          rsiSeries.setData(rsiChartData);
+        }
+      }
+      break;
+      
+    default:
+      console.warn(`Indicator type ${indicator.type} not implemented yet`);
+  }
+};
 
 const TradingChart: React.FC<TradingChartProps> = ({
   symbol,
@@ -17,6 +93,7 @@ const TradingChart: React.FC<TradingChartProps> = ({
   _timeframe,
   isLoading = false,
   height = 400,
+  indicators = [],
 }) => {
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<any>(null);
@@ -186,6 +263,28 @@ const TradingChart: React.FC<TradingChartProps> = ({
         return;
       }
 
+      // Add technical indicators
+      if (indicators && indicators.length > 0) {
+        console.log(`Adding ${indicators.length} indicators to chart`);
+        
+        // Prepare data for indicators
+        const ohlcvData = data.map(point => ({
+          open: point.open,
+          high: point.high,
+          low: point.low,
+          close: point.close,
+          volume: point.volume || 0
+        }));
+
+        indicators.forEach(indicator => {
+          try {
+            addIndicatorToChart(chart, indicator, ohlcvData, chartData);
+          } catch (error) {
+            console.error(`Error adding indicator ${indicator.type}:`, error);
+          }
+        });
+      }
+
       chartRef.current = chart;
 
       // Set up resize observer for responsive behavior
@@ -208,7 +307,7 @@ const TradingChart: React.FC<TradingChartProps> = ({
     } catch (error) {
       console.error('Error creating chart:', error);
     }
-  }, [data, height, isLoading, symbol, cleanupChart]);
+  }, [data, height, isLoading, symbol, cleanupChart, indicators]);
 
   // Effect to create/update chart when data changes
   useEffect(() => {
