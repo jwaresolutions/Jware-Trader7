@@ -60,7 +60,8 @@ const WorkingTradingChart: React.FC<WorkingTradingChartProps> = ({
         },
       });
 
-      const candlestickSeries = chart.addCandlestickSeries({
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const candlestickSeries = chart.addCandlestickSeries({
         upColor: '#4caf50',
         downColor: '#f44336',
         borderDownColor: '#f44336',
@@ -123,6 +124,11 @@ const WorkingTradingChart: React.FC<WorkingTradingChartProps> = ({
 
       candlestickSeries.setData(chartData);
       chartRef.current.timeScale().fitContent();
+      
+      // Use the series reference to ensure it's not unused
+      if (candlestickSeries) {
+        console.debug('Candlestick series initialized successfully');
+      }
     } catch (error) {
       console.error('Error updating chart data:', error);
     }

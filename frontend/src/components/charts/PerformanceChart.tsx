@@ -107,7 +107,7 @@ const PerformanceChart: React.FC<PerformanceChartProps> = ({
         chartRef.current.remove();
       }
     };
-  }, [data, height, color, type]);
+  }, [data, height, color, type, showVolume]);
 
   // Update data when props change
   useEffect(() => {

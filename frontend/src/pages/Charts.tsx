@@ -36,9 +36,21 @@ const TIMEFRAMES = {
 };
 
 const Charts: React.FC = () => {
+  // Create initial chart
+  const createInitialChart = (): ChartConfig => ({
+    id: uuidv4(),
+    symbol: 'AAPL',
+    market: 'NASDAQ',
+    timeframe: '1hour',
+    aggregation: 'time',
+    indicators: [],
+    isFullscreen: false,
+    customHeight: undefined,
+  });
+
   const [layoutSettings, setLayoutSettings] = useState<ChartLayoutSettings>({
-    columns: 2,
-    charts: [],
+    columns: 1, // Default to 1 column
+    charts: [createInitialChart()], // Start with at least one chart
     adaptiveSpacing: true,
     maintainAspectRatio: true,
   });
@@ -102,10 +114,16 @@ const Charts: React.FC = () => {
   }, []);
 
   const handleRemoveChart = useCallback((chartId: string) => {
-    setLayoutSettings(prev => ({
-      ...prev,
-      charts: prev.charts.filter(chart => chart.id !== chartId),
-    }));
+    setLayoutSettings(prev => {
+      // Prevent removing the last chart - always keep at least one
+      if (prev.charts.length <= 1) {
+        return prev;
+      }
+      return {
+        ...prev,
+        charts: prev.charts.filter(chart => chart.id !== chartId),
+      };
+    });
   }, []);
 
   const handleUpdateChart = useCallback((chartId: string, updates: Partial<ChartConfig>) => {

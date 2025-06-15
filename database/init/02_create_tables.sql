@@ -138,10 +138,11 @@ CREATE TABLE sentiment_data (
 -- User sessions for authentication (future use)
 CREATE TABLE user_sessions (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    session_token VARCHAR(255) NOT NULL,
+    session_token TEXT NOT NULL,
     user_id UUID,
     expires_at TIMESTAMPTZ NOT NULL,
     created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
     last_accessed TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -168,6 +169,12 @@ $$ language 'plpgsql';
 -- Add updated_at trigger to strategies table
 CREATE TRIGGER update_strategies_updated_at
     BEFORE UPDATE ON strategies
+    FOR EACH ROW
+    EXECUTE FUNCTION update_updated_at_column();
+
+-- Add updated_at trigger to user_sessions table
+CREATE TRIGGER update_user_sessions_updated_at
+    BEFORE UPDATE ON user_sessions
     FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 

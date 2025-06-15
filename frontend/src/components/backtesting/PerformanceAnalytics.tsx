@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Card,
@@ -22,9 +22,6 @@ import {
   Tab,
   Alert,
   LinearProgress,
-  Accordion,
-  AccordionSummary,
-  AccordionDetails,
   Select,
   MenuItem,
   FormControl,
@@ -32,8 +29,6 @@ import {
   Divider
 } from '@mui/material';
 import {
-  ExpandMore,
-  Timeline,
   Assessment,
   TrendingUp,
   TrendingDown,
@@ -132,11 +127,7 @@ const PerformanceAnalytics: React.FC<PerformanceAnalyticsProps> = ({ backtestId,
   const [selectedTab, setSelectedTab] = useState(0);
   const [benchmarkSymbol, setBenchmarkSymbol] = useState('SPY');
 
-  useEffect(() => {
-    loadPerformanceReport();
-  }, [backtestId, benchmarkSymbol]);
-
-  const loadPerformanceReport = async () => {
+  const loadPerformanceReport = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -155,7 +146,11 @@ const PerformanceAnalytics: React.FC<PerformanceAnalyticsProps> = ({ backtestId,
     } finally {
       setLoading(false);
     }
-  };
+  }, [backtestId, benchmarkSymbol]);
+
+  useEffect(() => {
+    loadPerformanceReport();
+  }, [loadPerformanceReport]);
 
   const formatPercentage = (value: number) => {
     return `${(value * 100).toFixed(2)}%`;

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Box,
-  Paper,
+  
   Typography,
   TextField,
   Button,
@@ -21,7 +21,7 @@ import {
   AccordionSummary,
   AccordionDetails,
   Alert,
-  Divider,
+  
 } from '@mui/material';
 import {
   ExpandMore as ExpandMoreIcon,
@@ -196,7 +196,7 @@ const ScriptEditor: React.FC = () => {
   const dispatch = useDispatch();
   const state = useSelector((state: RootState) => state.strategy);
   const scriptEditor = (state as any).scriptEditor || { isOpen: false, currentScript: null };
-  const currentStrategy = state.currentStrategy;
+  // const currentStrategy = state.currentStrategy;
   
   const [scriptName, setScriptName] = useState('');
   const [scriptCode, setScriptCode] = useState('');

@@ -6,40 +6,37 @@ import {
   IconButton,
   Menu,
   MenuItem,
-  TextField,
-  Autocomplete,
   Chip,
   Divider,
-  FormControl,
-  InputLabel,
-  Select,
-  Button,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
   Tooltip,
+  ListItemIcon,
+  ListItemText,
 } from '@mui/material';
 import {
   MoreVert as MoreVertIcon,
   Fullscreen as FullscreenIcon,
   Close as CloseIcon,
-  Settings as SettingsIcon,
+  Delete as DeleteIcon,
   TrendingUp as TrendingUpIcon,
   ShowChart as ShowChartIcon,
   Height as HeightIcon,
+  Today as TodayIcon,
+  Business as BusinessIcon,
+  Timeline as TimelineIcon,
 } from '@mui/icons-material';
 import { ChartConfig, MarketType, TimeframeOption, AggregationType, IndicatorConfig } from '../../types/chart';
 import ChartContainer from './ChartContainer.tsx';
 import SubChartManager from './SubChartManager.tsx';
 import ChartHeightAdjuster from './ChartHeightAdjuster.tsx';
 import ResizeHandle from './ResizeHandle.tsx';
+import { Dialog, DialogTitle, DialogContent, DialogActions, Button } from '@mui/material';
 
 interface ChartGridItemProps {
   chart: ChartConfig;
   height: number;
   baseHeight: number;
   columns: number;
+  totalCharts: number;
   onRemove: () => void;
   onUpdate: (updates: Partial<ChartConfig>) => void;
 }
@@ -57,15 +54,15 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
   height,
   baseHeight,
   columns,
+  totalCharts,
   onRemove,
   onUpdate,
 }) => {
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
-  const [showSettings, setShowSettings] = useState(false);
   const [showIndicators, setShowIndicators] = useState(false);
   const [showHeightAdjuster, setShowHeightAdjuster] = useState(false);
-  const [tempSettings, setTempSettings] = useState<Partial<ChartConfig>>(chart);
   const [currentHeight, setCurrentHeight] = useState(height);
+  const [currentDate] = useState(new Date().toLocaleDateString());
 
   const handleMenuClick = (event: React.MouseEvent<HTMLElement>) => {
     setAnchorEl(event.currentTarget);
@@ -96,12 +93,6 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
     }
     handleMenuClose();
   }, [onUpdate, chart.id]);
-
-  const handleShowSettings = useCallback(() => {
-    setTempSettings(chart);
-    setShowSettings(true);
-    handleMenuClose();
-  }, [chart]);
 
   const handleShowIndicators = useCallback(() => {
     setShowIndicators(true);
@@ -149,33 +140,39 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
     handleMenuClose();
   }, [onRemove]);
 
-  const handleSettingsClose = () => {
-    setShowSettings(false);
-    setTempSettings(chart);
-  };
-
-  const handleSettingsSave = () => {
-    onUpdate(tempSettings);
-    setShowSettings(false);
-  };
-
-  const handleMarketChange = (market: MarketType) => {
+  // Direct update handlers for menu-based settings
+  const handleMarketChange = useCallback((market: MarketType) => {
     const newTimeframes = market === 'CRYPTO' ? CRYPTO_TIMEFRAMES : STOCK_TIMEFRAMES;
-    const currentTimeframe = tempSettings.timeframe || chart.timeframe;
+    const currentTimeframe = chart.timeframe;
     const validTimeframe = newTimeframes.includes(currentTimeframe) 
       ? currentTimeframe 
       : newTimeframes[2]; // Default to 3rd option (usually 15min)
 
-    setTempSettings({
-      ...tempSettings,
+    onUpdate({
       market,
       timeframe: validTimeframe,
-      symbol: '', // Reset symbol when changing market
+      symbol: market === 'CRYPTO' ? 'BTCUSD' : 'AAPL', // Reset to default symbol
     });
-  };
+    handleMenuClose();
+  }, [chart.timeframe, onUpdate]);
 
-  const availableSymbols = tempSettings.market === 'CRYPTO' ? CRYPTO_SYMBOLS : NASDAQ_SYMBOLS;
-  const availableTimeframes = tempSettings.market === 'CRYPTO' ? CRYPTO_TIMEFRAMES : STOCK_TIMEFRAMES;
+  const handleSymbolChange = useCallback((symbol: string) => {
+    onUpdate({ symbol });
+    handleMenuClose();
+  }, [onUpdate]);
+
+  const handleTimeframeChange = useCallback((timeframe: TimeframeOption) => {
+    onUpdate({ timeframe });
+    handleMenuClose();
+  }, [onUpdate]);
+
+  const handleAggregationChange = useCallback((aggregation: AggregationType) => {
+    onUpdate({ aggregation });
+    handleMenuClose();
+  }, [onUpdate]);
+
+  const availableSymbols = chart.market === 'CRYPTO' ? CRYPTO_SYMBOLS : NASDAQ_SYMBOLS;
+  const availableTimeframes = chart.market === 'CRYPTO' ? CRYPTO_TIMEFRAMES : STOCK_TIMEFRAMES;
 
   // Handle fullscreen changes
   useEffect(() => {
@@ -243,6 +240,15 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
               label={chart.timeframe}
               size="small"
               variant="outlined"
+            />
+
+            {/* Date */}
+            <Chip
+              label={currentDate}
+              size="small"
+              color="info"
+              variant="outlined"
+              icon={<TodayIcon />}
             />
             
             {/* Indicators Count */}
@@ -359,130 +365,146 @@ const ChartGridItem: React.FC<ChartGridItemProps> = ({
           onClose={handleMenuClose}
           PaperProps={{
             sx: {
-              minWidth: 200,
+              minWidth: 220,
             }
           }}
         >
-          <MenuItem onClick={handleShowSettings}>
-            <SettingsIcon sx={{ mr: 1 }} fontSize="small" />
-            Chart Settings
+          {/* Market Selection */}
+          <MenuItem onClick={() => handleMarketChange('NASDAQ')} disabled={chart.market === 'NASDAQ'}>
+            <ListItemIcon>
+              <BusinessIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>NASDAQ Market</ListItemText>
           </MenuItem>
+          <MenuItem onClick={() => handleMarketChange('CRYPTO')} disabled={chart.market === 'CRYPTO'}>
+            <ListItemIcon>
+              <BusinessIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>Crypto Market</ListItemText>
+          </MenuItem>
+          
+          <Divider />
+          
+          {/* Symbol Selection */}
+          {availableSymbols.slice(0, 5).map((symbol) => (
+            <MenuItem 
+              key={symbol} 
+              onClick={() => handleSymbolChange(symbol)}
+              disabled={chart.symbol === symbol}
+            >
+              <ListItemIcon>
+                <ShowChartIcon fontSize="small" />
+              </ListItemIcon>
+              <ListItemText>{symbol}</ListItemText>
+            </MenuItem>
+          ))}
+          
+          <Divider />
+          
+          {/* Timeframe Selection */}
+          {availableTimeframes.slice(2, 6).map((timeframe) => (
+            <MenuItem 
+              key={timeframe} 
+              onClick={() => handleTimeframeChange(timeframe)}
+              disabled={chart.timeframe === timeframe}
+            >
+              <ListItemIcon>
+                <TimelineIcon fontSize="small" />
+              </ListItemIcon>
+              <ListItemText>{timeframe}</ListItemText>
+            </MenuItem>
+          ))}
+          
+          <Divider />
+          
+          {/* Aggregation Types */}
+          <MenuItem onClick={() => handleAggregationChange('time')} disabled={chart.aggregation === 'time'}>
+            <ListItemIcon>
+              <TimelineIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>Time-based</ListItemText>
+          </MenuItem>
+          <MenuItem onClick={() => handleAggregationChange('volume')} disabled={chart.aggregation === 'volume'}>
+            <ListItemIcon>
+              <TimelineIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>Volume-based</ListItemText>
+          </MenuItem>
+          
+          <Divider />
+
           <MenuItem onClick={handleShowHeightAdjuster} sx={{
             backgroundColor: chart.customHeight ? 'action.selected' : 'transparent'
           }}>
-            <HeightIcon sx={{ mr: 1 }} fontSize="small" />
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-              <span>Adjust Height</span>
-              {chart.customHeight && (
-                <Chip
-                  label={`${chart.customHeight}px`}
-                  size="small"
-                  color="secondary"
-                  sx={{ ml: 1 }}
-                />
-              )}
-            </Box>
+            <ListItemIcon>
+              <HeightIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                <span>Adjust Height</span>
+                {chart.customHeight && (
+                  <Chip
+                    label={`${chart.customHeight}px`}
+                    size="small"
+                    color="secondary"
+                    sx={{ ml: 1 }}
+                  />
+                )}
+              </Box>
+            </ListItemText>
           </MenuItem>
+          
           <MenuItem onClick={handleShowIndicators} sx={{
             backgroundColor: chart.indicators.length > 0 ? 'action.selected' : 'transparent'
           }}>
-            <TrendingUpIcon sx={{ mr: 1 }} fontSize="small" />
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-              <span>Technical Indicators</span>
-              {chart.indicators.length > 0 && (
-                <Chip
-                  label={chart.indicators.length}
-                  size="small"
-                  color="primary"
-                  sx={{ ml: 1, minWidth: 24 }}
-                />
-              )}
-            </Box>
+            <ListItemIcon>
+              <TrendingUpIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                <span>Technical Indicators</span>
+                {chart.indicators.length > 0 && (
+                  <Chip
+                    label={chart.indicators.length}
+                    size="small"
+                    color="primary"
+                    sx={{ ml: 1, minWidth: 24 }}
+                  />
+                )}
+              </Box>
+            </ListItemText>
           </MenuItem>
+          
           <MenuItem onClick={handleFullscreen}>
-            <FullscreenIcon sx={{ mr: 1 }} fontSize="small" />
-            {chart.isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+            <ListItemIcon>
+              <FullscreenIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>{chart.isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</ListItemText>
           </MenuItem>
+          
           <Divider />
-          <MenuItem onClick={handleRemove} sx={{ color: 'error.main' }}>
-            <CloseIcon sx={{ mr: 1 }} fontSize="small" />
-            Remove Chart
+          
+          <MenuItem
+            onClick={handleRemove}
+            disabled={totalCharts <= 1}
+            sx={{
+              color: totalCharts <= 1 ? 'text.disabled' : 'error.main',
+              '&.Mui-disabled': {
+                opacity: 0.5
+              }
+            }}
+          >
+            <ListItemIcon>
+              <DeleteIcon fontSize="small" sx={{
+                color: totalCharts <= 1 ? 'text.disabled' : 'error.main'
+              }} />
+            </ListItemIcon>
+            <ListItemText>
+              {totalCharts <= 1 ? 'Cannot Delete Last Chart' : 'Delete Chart'}
+            </ListItemText>
           </MenuItem>
         </Menu>
       </Paper>
-
-      {/* Settings Dialog */}
-      <Dialog open={showSettings} onClose={handleSettingsClose} maxWidth="sm" fullWidth>
-        <DialogTitle>Chart Settings</DialogTitle>
-        <DialogContent>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
-            {/* Market Selection */}
-            <FormControl fullWidth>
-              <InputLabel>Market</InputLabel>
-              <Select
-                value={tempSettings.market || chart.market}
-                label="Market"
-                onChange={(e) => handleMarketChange(e.target.value as MarketType)}
-              >
-                <MenuItem value="NASDAQ">NASDAQ</MenuItem>
-                <MenuItem value="CRYPTO">Crypto</MenuItem>
-              </Select>
-            </FormControl>
-
-            {/* Symbol Selection */}
-            <Autocomplete
-              value={tempSettings.symbol || chart.symbol}
-              onChange={(_, newValue) => setTempSettings({ ...tempSettings, symbol: newValue || '' })}
-              options={availableSymbols}
-              freeSolo
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  label="Symbol"
-                  placeholder="Enter symbol..."
-                />
-              )}
-            />
-
-            {/* Timeframe Selection */}
-            <FormControl fullWidth>
-              <InputLabel>Timeframe</InputLabel>
-              <Select
-                value={tempSettings.timeframe || chart.timeframe}
-                label="Timeframe"
-                onChange={(e) => setTempSettings({ ...tempSettings, timeframe: e.target.value as TimeframeOption })}
-              >
-                {availableTimeframes.map((tf) => (
-                  <MenuItem key={tf} value={tf}>
-                    {tf}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-
-            {/* Aggregation Type */}
-            <FormControl fullWidth>
-              <InputLabel>Aggregation</InputLabel>
-              <Select
-                value={tempSettings.aggregation || chart.aggregation}
-                label="Aggregation"
-                onChange={(e) => setTempSettings({ ...tempSettings, aggregation: e.target.value as AggregationType })}
-              >
-                <MenuItem value="time">Time-based</MenuItem>
-                <MenuItem value="tick">Tick-based</MenuItem>
-                <MenuItem value="volume">Volume-based</MenuItem>
-                <MenuItem value="renko">Price-based (Renko)</MenuItem>
-              </Select>
-            </FormControl>
-          </Box>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={handleSettingsClose}>Cancel</Button>
-          <Button onClick={handleSettingsSave} variant="contained">
-            Apply Changes
-          </Button>
-        </DialogActions>
-      </Dialog>
 
       {/* Indicators Dialog */}
       <Dialog open={showIndicators} onClose={() => setShowIndicators(false)} maxWidth="lg" fullWidth>

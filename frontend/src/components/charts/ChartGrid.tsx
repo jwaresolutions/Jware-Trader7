@@ -131,6 +131,7 @@ const ChartGrid: React.FC<ChartGridProps> = ({
                 height={getChartHeight(chart)}
                 baseHeight={baseChartHeight}
                 columns={actualColumns}
+                totalCharts={charts.length}
                 onRemove={() => onRemoveChart(chart.id)}
                 onUpdate={(updates) => onUpdateChart(chart.id, updates)}
               />

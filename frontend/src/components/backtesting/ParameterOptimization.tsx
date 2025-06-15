@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Card,
@@ -113,6 +113,19 @@ const ParameterOptimization: React.FC<ParameterOptimizationProps> = ({
   });
   const [estimatedCombinations, setEstimatedCombinations] = useState(0);
 
+  const calculateEstimatedCombinations = useCallback(() => {
+    let total = 1;
+    Object.values(config.parameterRanges).forEach(param => {
+      if (param.type === 'range' && param.start !== undefined && param.end !== undefined && param.step !== undefined) {
+        const combinations = Math.floor((param.end - param.start) / param.step) + 1;
+        total *= combinations;
+      } else if (param.type === 'list' && param.values) {
+        total *= param.values.length;
+      }
+    });
+    setEstimatedCombinations(total);
+  }, [config.parameterRanges]);
+
   useEffect(() => {
     loadStrategies();
     loadSupportedMetrics();
@@ -120,7 +133,7 @@ const ParameterOptimization: React.FC<ParameterOptimizationProps> = ({
 
   useEffect(() => {
     calculateEstimatedCombinations();
-  }, [config.parameterRanges]);
+  }, [calculateEstimatedCombinations]);
 
   const loadStrategies = async () => {
     try {
@@ -144,19 +157,6 @@ const ParameterOptimization: React.FC<ParameterOptimizationProps> = ({
     } catch (error) {
       console.error('Failed to load metrics:', error);
     }
-  };
-
-  const calculateEstimatedCombinations = () => {
-    let total = 1;
-    Object.values(config.parameterRanges).forEach(param => {
-      if (param.type === 'range' && param.start !== undefined && param.end !== undefined && param.step !== undefined) {
-        const combinations = Math.floor((param.end - param.start) / param.step) + 1;
-        total *= combinations;
-      } else if (param.type === 'list' && param.values) {
-        total *= param.values.length;
-      }
-    });
-    setEstimatedCombinations(total);
   };
 
   const handleAddParameter = () => {
