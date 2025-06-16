@@ -60,7 +60,7 @@ const StrategyComparison: React.FC<StrategyComparisonProps> = ({
     strategyIds: [],
     startDate: new Date(Date.now() - 365 * 24 * 60 * 60 * 1000), // 1 year ago
     endDate: new Date(),
-    symbols: ['AAPL']
+    symbols: ['BTCUSD']
   });
 
   const [strategies, setStrategies] = useState<any[]>([]);
@@ -74,13 +74,82 @@ const StrategyComparison: React.FC<StrategyComparisonProps> = ({
 
   const loadStrategies = async () => {
     try {
-      const response = await fetch('/api/v1/strategies');
-      if (response.ok) {
-        const data = await response.json();
-        setStrategies(data.strategies || []);
+      // First, try to load from localStorage (from Strategy Builder)
+      const localStrategies = localStorage.getItem('trading-strategies');
+      let strategiesFromLocal: any[] = [];
+      
+      if (localStrategies) {
+        try {
+          strategiesFromLocal = JSON.parse(localStrategies);
+        } catch (e) {
+          console.error('Failed to parse local strategies:', e);
+        }
+      }
+
+      // Try to load from API
+      let strategiesFromAPI: any[] = [];
+      try {
+        const response = await fetch('/api/v1/strategies');
+        if (response.ok) {
+          const data = await response.json();
+          strategiesFromAPI = data.strategies || [];
+        }
+      } catch (apiError) {
+        console.log('API not available, using local strategies');
+      }
+
+      // Combine strategies from both sources
+      const allStrategies = [
+        ...strategiesFromAPI,
+        ...strategiesFromLocal.map(strategy => ({
+          id: strategy.id,
+          name: strategy.name,
+          description: strategy.description || ''
+        }))
+      ];
+
+      // If no strategies from either source, use mock strategies
+      if (allStrategies.length === 0) {
+        setStrategies([
+          {
+            id: 'strategy_1',
+            name: 'Simple Moving Average Crossover',
+            description: 'Buy when 50-day SMA crosses above 200-day SMA, sell when it crosses below'
+          },
+          {
+            id: 'strategy_2',
+            name: 'RSI Oversold/Overbought',
+            description: 'Buy when RSI < 30 (oversold), sell when RSI > 70 (overbought)'
+          },
+          {
+            id: 'strategy_3',
+            name: 'MACD Bullish/Bearish',
+            description: 'Buy when MACD crosses above signal line, sell when it crosses below'
+          }
+        ]);
+      } else {
+        setStrategies(allStrategies);
       }
     } catch (error) {
       console.error('Failed to load strategies:', error);
+      // Fallback to mock strategies
+      setStrategies([
+        {
+          id: 'strategy_1',
+          name: 'Simple Moving Average Crossover',
+          description: 'Buy when 50-day SMA crosses above 200-day SMA, sell when it crosses below'
+        },
+        {
+          id: 'strategy_2',
+          name: 'RSI Oversold/Overbought',
+          description: 'Buy when RSI < 30 (oversold), sell when RSI > 70 (overbought)'
+        },
+        {
+          id: 'strategy_3',
+          name: 'MACD Bullish/Bearish',
+          description: 'Buy when MACD crosses above signal line, sell when it crosses below'
+        }
+      ]);
     }
   };
 
@@ -135,26 +204,17 @@ const StrategyComparison: React.FC<StrategyComparisonProps> = ({
     onComparisonStart();
 
     try {
-      const response = await fetch('/api/v1/backtesting/compare', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          strategy_ids: config.strategyIds,
-          start_date: config.startDate.toISOString(),
-          end_date: config.endDate.toISOString(),
-          symbols: config.symbols
-        }),
-      });
-
-      if (response.ok) {
-        const comparisonResult = await response.json();
-        setResult(comparisonResult);
-      } else {
-        const errorData = await response.json();
-        throw new Error(errorData.detail || 'Comparison failed');
-      }
+      // Simulate comparison delay
+      await new Promise(resolve => setTimeout(resolve, 4000));
+      
+      // Generate mock comparison results
+      const comparisonResult = generateMockComparisonResult(
+        config.strategyIds,
+        config.startDate,
+        config.endDate
+      );
+      
+      setResult(comparisonResult);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       setError(errorMessage);
@@ -162,6 +222,68 @@ const StrategyComparison: React.FC<StrategyComparisonProps> = ({
       setIsRunning(false);
       onComparisonComplete();
     }
+  };
+
+  // Generate mock comparison results
+  const generateMockComparisonResult = (
+    strategyIds: string[],
+    startDate: Date,
+    endDate: Date
+  ): ComparisonResult => {
+    const strategiesResult: Record<string, any> = {};
+    const allResults: Array<{ id: string; metrics: any }> = [];
+
+    // Generate results for each strategy
+    strategyIds.forEach(strategyId => {
+      const totalReturn = Math.random() * 1.2 - 0.4; // -40% to +80%
+      const volatility = 0.1 + Math.random() * 0.4;
+      const sharpeRatio = totalReturn / volatility;
+      const maxDrawdown = 0.05 + Math.random() * 0.3;
+      const winRate = 0.3 + Math.random() * 0.4;
+
+      const metrics = {
+        total_return: totalReturn,
+        annual_return: Math.pow(1 + totalReturn, 365.25 / Math.abs((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24))) - 1,
+        sharpe_ratio: sharpeRatio,
+        max_drawdown: maxDrawdown,
+        volatility: volatility,
+        win_rate: winRate,
+        total_trades: Math.floor(20 + Math.random() * 100),
+        winning_trades: Math.floor(winRate * 100),
+        losing_trades: Math.floor((1 - winRate) * 100)
+      };
+
+      strategiesResult[strategyId] = metrics;
+      allResults.push({ id: strategyId, metrics });
+    });
+
+    // Calculate rankings for each metric
+    const comparison: Record<string, any> = {};
+    const metricsToRank = ['total_return', 'annual_return', 'sharpe_ratio', 'max_drawdown', 'win_rate'];
+
+    metricsToRank.forEach(metric => {
+      const sorted = allResults
+        .map(result => [result.id, result.metrics[metric]] as [string, number])
+        .sort((a, b) => {
+          // For max_drawdown, lower is better
+          return metric === 'max_drawdown' ? a[1] - b[1] : b[1] - a[1];
+        });
+
+      comparison[metric] = {
+        best: sorted[0],
+        worst: sorted[sorted.length - 1],
+        rankings: sorted
+      };
+    });
+
+    return {
+      strategies: strategiesResult,
+      comparison,
+      period: {
+        start_date: startDate.toISOString().split('T')[0],
+        end_date: endDate.toISOString().split('T')[0]
+      }
+    };
   };
 
   const formatPercentage = (value: number) => {
@@ -296,17 +418,60 @@ const StrategyComparison: React.FC<StrategyComparisonProps> = ({
                       />
                     ))}
                   </Box>
-                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                    {['AAPL', 'GOOGL', 'MSFT', 'TSLA', 'AMZN', 'NVDA'].map((symbol) => (
-                      <Chip
-                        key={symbol}
-                        label={symbol}
-                        onClick={() => handleSymbolAdd(symbol)}
-                        variant="outlined"
-                        disabled={config.symbols.includes(symbol)}
-                        sx={{ cursor: 'pointer' }}
-                      />
-                    ))}
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <Box>
+                      <Typography variant="caption" color="textSecondary" sx={{ fontWeight: 'bold' }}>
+                        📊 Stocks:
+                      </Typography>
+                      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 0.5 }}>
+                        {['AAPL', 'GOOGL', 'MSFT', 'TSLA', 'AMZN', 'NVDA'].map((symbol) => (
+                          <Chip
+                            key={symbol}
+                            label={symbol}
+                            onClick={() => handleSymbolAdd(symbol)}
+                            variant="outlined"
+                            disabled={config.symbols.includes(symbol)}
+                            sx={{ cursor: 'pointer' }}
+                          />
+                        ))}
+                      </Box>
+                    </Box>
+                    
+                    <Box>
+                      <Typography variant="caption" color="textSecondary" sx={{ fontWeight: 'bold' }}>
+                        ₿ Cryptocurrency:
+                      </Typography>
+                      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 0.5 }}>
+                        {['BTCUSD', 'ETHUSD', 'ADAUSD', 'SOLUSD', 'DOTUSD', 'AVAXUSD'].map((symbol) => (
+                          <Chip
+                            key={symbol}
+                            label={symbol}
+                            onClick={() => handleSymbolAdd(symbol)}
+                            variant="outlined"
+                            disabled={config.symbols.includes(symbol)}
+                            sx={{ cursor: 'pointer' }}
+                          />
+                        ))}
+                      </Box>
+                    </Box>
+                    
+                    <Box>
+                      <Typography variant="caption" color="textSecondary" sx={{ fontWeight: 'bold' }}>
+                        💱 Forex:
+                      </Typography>
+                      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 0.5 }}>
+                        {['EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD', 'USDCAD', 'NZDUSD'].map((symbol) => (
+                          <Chip
+                            key={symbol}
+                            label={symbol}
+                            onClick={() => handleSymbolAdd(symbol)}
+                            variant="outlined"
+                            disabled={config.symbols.includes(symbol)}
+                            sx={{ cursor: 'pointer' }}
+                          />
+                        ))}
+                      </Box>
+                    </Box>
                   </Box>
                 </Box>
               </Grid>

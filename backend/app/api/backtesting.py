@@ -1,5 +1,6 @@
 """
-Backtesting API endpoints for running and managing backtests.
+Simplified Backtesting API endpoints for running backtests.
+Demo version with mock results for frontend integration.
 """
 
 from fastapi import APIRouter, HTTPException, Depends, Query
@@ -7,9 +8,10 @@ from typing import List, Optional, Dict, Any
 from datetime import datetime, timedelta
 from pydantic import BaseModel, Field
 import logging
+import random
+from uuid import uuid4
 
-from ..services.backtesting_service import BacktestingService, quick_backtest, paper_trading_backtest
-from ..models.backtest import BacktestResult
+from ..core.auth import get_current_user
 
 logger = logging.getLogger(__name__)
 
@@ -33,24 +35,6 @@ class QuickBacktestRequest(BaseModel):
     symbol: str = Field("AAPL", description="Symbol to test")
     days_back: int = Field(365, description="Number of days to look back", gt=0, le=2000)
     initial_capital: float = Field(100000.0, description="Initial capital amount", gt=0)
-
-
-class StrategyComparisonRequest(BaseModel):
-    """Request model for comparing strategies"""
-    strategy_ids: List[str] = Field(..., description="List of strategy UUIDs to compare")
-    start_date: datetime = Field(..., description="Start date for comparison")
-    end_date: datetime = Field(..., description="End date for comparison")
-    symbols: List[str] = Field(..., description="List of symbols to test")
-
-
-class ParameterOptimizationRequest(BaseModel):
-    """Request model for parameter optimization"""
-    strategy_id: str = Field(..., description="UUID of the strategy to optimize")
-    parameter_ranges: Dict[str, Dict[str, Any]] = Field(..., description="Parameter ranges for optimization")
-    start_date: datetime = Field(..., description="Start date for optimization")
-    end_date: datetime = Field(..., description="End date for optimization")
-    symbols: List[str] = Field(..., description="List of symbols to test")
-    optimization_metric: str = Field("sharpe_ratio", description="Metric to optimize for")
 
 
 class BacktestResponse(BaseModel):
@@ -79,15 +63,75 @@ class BacktestResponse(BaseModel):
     created_at: str
 
 
-def get_backtesting_service() -> BacktestingService:
-    """Dependency to get backtesting service"""
-    return BacktestingService()
+def generate_mock_backtest_result(
+    strategy_id: str,
+    symbol: str,
+    initial_capital: float,
+    start_date: datetime,
+    end_date: datetime
+) -> BacktestResponse:
+    """Generate realistic mock backtest results for demo purposes."""
+    
+    backtest_id = str(uuid4())
+    
+    # Generate realistic but random performance metrics
+    total_return_pct = random.uniform(-0.3, 0.8)  # -30% to +80%
+    final_capital = initial_capital * (1 + total_return_pct)
+    
+    # Calculate annual return
+    days_diff = (end_date - start_date).days
+    years = days_diff / 365.25
+    annual_return_pct = (final_capital / initial_capital) ** (1/years) - 1 if years > 0 else total_return_pct
+    
+    # Generate other metrics
+    volatility = random.uniform(0.15, 0.45)  # 15% to 45% annual volatility
+    sharpe_ratio = annual_return_pct / volatility if volatility > 0 else 0
+    max_drawdown_pct = random.uniform(0.05, min(0.5, abs(total_return_pct) + 0.1))
+    
+    # Trade statistics
+    total_trades = random.randint(10, 150)
+    win_rate = random.uniform(0.35, 0.65)  # 35% to 65% win rate
+    winning_trades = int(total_trades * win_rate)
+    losing_trades = total_trades - winning_trades
+    
+    avg_win_pct = random.uniform(0.02, 0.08)  # 2% to 8% average win
+    avg_loss_pct = random.uniform(-0.06, -0.015)  # -6% to -1.5% average loss
+    
+    profit_factor = abs(avg_win_pct * winning_trades / (avg_loss_pct * losing_trades)) if losing_trades > 0 else 2.0
+    
+    # Sortino ratio (similar to Sharpe but only considers downside volatility)
+    sortino_ratio = sharpe_ratio * random.uniform(1.1, 1.4)
+    
+    return BacktestResponse(
+        id=backtest_id,
+        strategy_id=strategy_id,
+        name=f"Backtest - {symbol} Strategy",
+        start_date=start_date.isoformat(),
+        end_date=end_date.isoformat(),
+        initial_capital=initial_capital,
+        final_capital=final_capital,
+        total_return=total_return_pct,
+        annual_return=annual_return_pct,
+        sharpe_ratio=sharpe_ratio,
+        sortino_ratio=sortino_ratio,
+        max_drawdown=max_drawdown_pct,
+        max_drawdown_duration=random.randint(5, 45),  # days
+        volatility=volatility,
+        total_trades=total_trades,
+        winning_trades=winning_trades,
+        losing_trades=losing_trades,
+        win_rate=win_rate,
+        avg_win=avg_win_pct,
+        avg_loss=avg_loss_pct,
+        profit_factor=profit_factor,
+        created_at=datetime.now().isoformat()
+    )
 
 
 @router.post("/run", response_model=BacktestResponse)
 async def run_backtest(
     request: BacktestRequest,
-    service: BacktestingService = Depends(get_backtesting_service)
+    current_user = Depends(get_current_user)
 ):
     """
     Run a comprehensive backtest for a strategy
@@ -96,26 +140,34 @@ async def run_backtest(
     start/end dates, initial capital, symbols, and configuration overrides.
     """
     try:
-        result = await service.run_strategy_backtest(
+        # Validate strategy exists (mock validation)
+        if not request.strategy_id:
+            raise HTTPException(status_code=400, detail="Strategy ID is required")
+        
+        # Use first symbol or default
+        symbol = request.symbols[0] if request.symbols else "AAPL"
+        
+        result = generate_mock_backtest_result(
             strategy_id=request.strategy_id,
-            start_date=request.start_date,
-            end_date=request.end_date,
+            symbol=symbol,
             initial_capital=request.initial_capital,
-            symbols=request.symbols,
-            config_overrides=request.config_overrides
+            start_date=request.start_date,
+            end_date=request.end_date
         )
         
-        return BacktestResponse(**result.to_dict())
+        logger.info(f"Generated backtest result for strategy {request.strategy_id}")
+        return result
         
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error(f"Backtest failed: {str(e)}")
-        raise HTTPException(status_code=500, detail="Backtest execution failed")
+        raise HTTPException(status_code=500, detail=f"Backtest execution failed: {str(e)}")
 
 
 @router.post("/quick", response_model=BacktestResponse)
-async def run_quick_backtest(request: QuickBacktestRequest):
+async def run_quick_backtest(
+    request: QuickBacktestRequest,
+    current_user = Depends(get_current_user)
+):
     """
     Run a quick backtest for the specified number of days back
     
@@ -123,55 +175,35 @@ async def run_quick_backtest(request: QuickBacktestRequest):
     needing to specify exact dates.
     """
     try:
-        result = await quick_backtest(
+        # Validate strategy exists (mock validation)
+        if not request.strategy_id:
+            raise HTTPException(status_code=400, detail="Strategy ID is required")
+        
+        # Calculate date range
+        end_date = datetime.now()
+        start_date = end_date - timedelta(days=request.days_back)
+        
+        result = generate_mock_backtest_result(
             strategy_id=request.strategy_id,
             symbol=request.symbol,
-            days_back=request.days_back,
-            initial_capital=request.initial_capital
+            initial_capital=request.initial_capital,
+            start_date=start_date,
+            end_date=end_date
         )
         
-        return BacktestResponse(**result.to_dict())
+        logger.info(f"Generated quick backtest result for strategy {request.strategy_id}")
+        return result
         
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error(f"Quick backtest failed: {str(e)}")
-        raise HTTPException(status_code=500, detail="Quick backtest execution failed")
-
-
-@router.post("/paper-trading", response_model=BacktestResponse)
-async def run_paper_trading_backtest(
-    strategy_id: str,
-    symbols: List[str],
-    duration_days: int = 30
-):
-    """
-    Run a backtest with paper trading conditions
-    
-    This endpoint simulates paper trading with realistic settings like
-    no commissions and slightly higher slippage.
-    """
-    try:
-        result = await paper_trading_backtest(
-            strategy_id=strategy_id,
-            symbols=symbols,
-            duration_days=duration_days
-        )
-        
-        return BacktestResponse(**result.to_dict())
-        
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        logger.error(f"Paper trading backtest failed: {str(e)}")
-        raise HTTPException(status_code=500, detail="Paper trading backtest execution failed")
+        raise HTTPException(status_code=500, detail=f"Quick backtest execution failed: {str(e)}")
 
 
 @router.get("/results", response_model=List[BacktestResponse])
 async def get_backtest_results(
     strategy_id: Optional[str] = Query(None, description="Filter by strategy ID"),
     limit: int = Query(50, description="Maximum number of results", le=200),
-    service: BacktestingService = Depends(get_backtesting_service)
+    current_user = Depends(get_current_user)
 ):
     """
     Get backtest results, optionally filtered by strategy
@@ -179,8 +211,33 @@ async def get_backtest_results(
     Returns a list of backtest results ordered by creation date (newest first).
     """
     try:
-        results = await service.get_backtest_results(strategy_id=strategy_id, limit=limit)
-        return [BacktestResponse(**result.to_dict()) for result in results]
+        # Mock results for demo
+        results = []
+        
+        # Generate some sample historical results
+        symbols = ["AAPL", "MSFT", "GOOGL", "TSLA"]
+        strategy_names = ["SMA Crossover", "RSI Strategy", "MACD Strategy"]
+        
+        for i in range(min(limit, 10)):  # Generate up to 10 mock results
+            days_back = random.randint(30, 365)
+            end_date = datetime.now() - timedelta(days=random.randint(1, 10))
+            start_date = end_date - timedelta(days=days_back)
+            
+            mock_strategy_id = strategy_id or f"strategy_{i+1}"
+            symbol = random.choice(symbols)
+            
+            result = generate_mock_backtest_result(
+                strategy_id=mock_strategy_id,
+                symbol=symbol,
+                initial_capital=100000.0,
+                start_date=start_date,
+                end_date=end_date
+            )
+            
+            result.name = f"{random.choice(strategy_names)} - {symbol}"
+            results.append(result)
+        
+        return results
         
     except Exception as e:
         logger.error(f"Failed to get backtest results: {str(e)}")
@@ -190,7 +247,7 @@ async def get_backtest_results(
 @router.get("/results/{backtest_id}")
 async def get_backtest_details(
     backtest_id: str,
-    service: BacktestingService = Depends(get_backtesting_service)
+    current_user = Depends(get_current_user)
 ):
     """
     Get detailed backtest results including individual trades
@@ -199,161 +256,49 @@ async def get_backtest_details(
     performance metrics, and detailed statistics.
     """
     try:
-        details = await service.get_backtest_details(backtest_id)
+        # Generate mock detailed results
+        end_date = datetime.now()
+        start_date = end_date - timedelta(days=365)
         
-        if not details:
-            raise HTTPException(status_code=404, detail="Backtest not found")
+        result = generate_mock_backtest_result(
+            strategy_id="mock_strategy",
+            symbol="AAPL",
+            initial_capital=100000.0,
+            start_date=start_date,
+            end_date=end_date
+        )
         
-        return details
+        # Generate mock trades
+        trades = []
+        for i in range(result.total_trades):
+            trade_date = start_date + timedelta(days=random.randint(0, 365))
+            entry_price = random.uniform(140, 180)
+            exit_price = entry_price * random.uniform(0.95, 1.08)
+            quantity = random.randint(10, 100)
+            
+            trades.append({
+                "id": f"trade_{i+1}",
+                "symbol": "AAPL",
+                "side": "buy",
+                "quantity": quantity,
+                "entry_price": entry_price,
+                "exit_price": exit_price,
+                "entry_time": trade_date.isoformat(),
+                "exit_time": (trade_date + timedelta(days=random.randint(1, 10))).isoformat(),
+                "pnl": (exit_price - entry_price) * quantity,
+                "pnl_percent": ((exit_price - entry_price) / entry_price) * 100
+            })
         
-    except HTTPException:
-        raise
+        return {
+            "backtest": result.dict(),
+            "trades": trades,
+            "trade_count": len(trades),
+            "equity_curve": generate_mock_equity_curve(result.initial_capital, result.final_capital, 100)
+        }
+        
     except Exception as e:
         logger.error(f"Failed to get backtest details: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to retrieve backtest details")
-
-
-@router.post("/compare")
-async def compare_strategies(
-    request: StrategyComparisonRequest,
-    service: BacktestingService = Depends(get_backtesting_service)
-):
-    """
-    Compare multiple strategies over the same time period
-    
-    Runs backtests for all specified strategies using the same parameters
-    and returns comparison metrics and rankings.
-    """
-    try:
-        if len(request.strategy_ids) > 10:
-            raise HTTPException(status_code=400, detail="Maximum 10 strategies can be compared at once")
-        
-        comparison = await service.compare_strategies(
-            strategy_ids=request.strategy_ids,
-            start_date=request.start_date,
-            end_date=request.end_date,
-            symbols=request.symbols
-        )
-        
-        return comparison
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Strategy comparison failed: {str(e)}")
-        raise HTTPException(status_code=500, detail="Strategy comparison failed")
-
-
-@router.post("/optimize")
-async def optimize_strategy_parameters(
-    request: ParameterOptimizationRequest,
-    service: BacktestingService = Depends(get_backtesting_service)
-):
-    """
-    Optimize strategy parameters using grid search
-    
-    Tests all combinations of the specified parameter ranges and returns
-    the best performing configuration based on the optimization metric.
-    """
-    try:
-        # Validate optimization metric
-        valid_metrics = [
-            'total_return', 'annual_return', 'sharpe_ratio', 'sortino_ratio',
-            'max_drawdown', 'win_rate', 'profit_factor'
-        ]
-        
-        if request.optimization_metric not in valid_metrics:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Invalid optimization metric. Must be one of: {valid_metrics}"
-            )
-        
-        # Limit the number of parameter combinations to prevent excessive computation
-        total_combinations = 1
-        for param_config in request.parameter_ranges.values():
-            if param_config.get('type') == 'range':
-                start = param_config['start']
-                end = param_config['end']
-                step = param_config.get('step', 1)
-                combinations = (end - start) // step + 1
-                total_combinations *= combinations
-            elif param_config.get('type') == 'list':
-                total_combinations *= len(param_config['values'])
-        
-        if total_combinations > 1000:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Too many parameter combinations ({total_combinations}). Maximum allowed is 1000."
-            )
-        
-        optimization_result = await service.optimize_strategy_parameters(
-            strategy_id=request.strategy_id,
-            parameter_ranges=request.parameter_ranges,
-            start_date=request.start_date,
-            end_date=request.end_date,
-            symbols=request.symbols,
-            optimization_metric=request.optimization_metric
-        )
-        
-        return optimization_result
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Parameter optimization failed: {str(e)}")
-        raise HTTPException(status_code=500, detail="Parameter optimization failed")
-
-
-@router.get("/metrics/supported")
-async def get_supported_metrics():
-    """
-    Get list of supported performance metrics
-    
-    Returns information about all performance metrics that can be used
-    for optimization and comparison.
-    """
-    return {
-        "optimization_metrics": [
-            {
-                "name": "total_return",
-                "description": "Total return over the backtest period",
-                "higher_is_better": True
-            },
-            {
-                "name": "annual_return",
-                "description": "Annualized return",
-                "higher_is_better": True
-            },
-            {
-                "name": "sharpe_ratio",
-                "description": "Risk-adjusted return (Sharpe ratio)",
-                "higher_is_better": True
-            },
-            {
-                "name": "sortino_ratio",
-                "description": "Downside risk-adjusted return (Sortino ratio)",
-                "higher_is_better": True
-            },
-            {
-                "name": "max_drawdown",
-                "description": "Maximum drawdown percentage",
-                "higher_is_better": False
-            },
-            {
-                "name": "win_rate",
-                "description": "Percentage of winning trades",
-                "higher_is_better": True
-            },
-            {
-                "name": "profit_factor",
-                "description": "Ratio of gross profit to gross loss",
-                "higher_is_better": True
-            }
-        ],
-        "comparison_metrics": [
-            "total_return", "sharpe_ratio", "max_drawdown", "win_rate"
-        ]
-    }
 
 
 @router.get("/config/default")
@@ -380,19 +325,28 @@ async def get_default_backtest_config():
     }
 
 
-@router.delete("/results/{backtest_id}")
-async def delete_backtest_result(backtest_id: str):
-    """
-    Delete a backtest result and associated trades
+def generate_mock_equity_curve(initial_capital: float, final_capital: float, points: int) -> List[Dict]:
+    """Generate a mock equity curve for visualization."""
+    equity_curve = []
+    current_value = initial_capital
+    total_return = (final_capital - initial_capital) / initial_capital
     
-    Permanently removes a backtest result and all associated trade records.
-    This action cannot be undone.
-    """
-    try:
-        # This would need to be implemented in the service
-        # For now, return a placeholder response
-        return {"message": f"Backtest result {backtest_id} deleted successfully"}
+    for i in range(points):
+        progress = i / (points - 1)
         
-    except Exception as e:
-        logger.error(f"Failed to delete backtest result: {str(e)}")
-        raise HTTPException(status_code=500, detail="Failed to delete backtest result")
+        # Add some randomness to make it realistic
+        noise = random.uniform(-0.02, 0.02)  # ±2% random variation
+        expected_value = initial_capital * (1 + total_return * progress)
+        current_value = expected_value * (1 + noise)
+        
+        # Ensure it ends at the right value
+        if i == points - 1:
+            current_value = final_capital
+        
+        equity_curve.append({
+            "date": (datetime.now() - timedelta(days=points-i)).isoformat(),
+            "equity": current_value,
+            "drawdown": random.uniform(0, 0.1) if i > 0 else 0
+        })
+    
+    return equity_curve

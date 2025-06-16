@@ -324,9 +324,25 @@ async def get_trading_accounts(
     """
     Get all trading accounts for the current user.
     """
-    # This would be implemented with proper user account lookup
-    # For now, return placeholder
-    return []
+    try:
+        from ..core.database import db_manager
+        from ..models.trading import TradingAccount
+        from sqlalchemy import select
+        from uuid import UUID
+        
+        # Get user ID from current user
+        user_id = UUID(current_user["id"])
+        
+        async with db_manager.session_factory() as session:
+            # Query user's trading accounts
+            stmt = select(TradingAccount).where(TradingAccount.user_id == user_id)
+            result = await session.execute(stmt)
+            accounts = result.scalars().all()
+            
+            return [TradingAccountResponse.from_orm(account) for account in accounts]
+            
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to get trading accounts: {str(e)}")
 
 
 @router.post("/accounts")
@@ -338,9 +354,58 @@ async def create_trading_account(
     """
     Create a new trading account (paper or live).
     """
-    # Implementation would create new trading account
-    # For now, return placeholder
-    return {"message": "Account creation not yet implemented"}
+    try:
+        from ..core.database import db_manager
+        from ..models.trading import TradingAccount, AccountStatus
+        from sqlalchemy import select
+        from uuid import UUID, uuid4
+        
+        # Get user ID from current user
+        user_id = UUID(current_user["id"])
+        
+        async with db_manager.session_factory() as session:
+            # Check if user already has an account of this type
+            existing_stmt = select(TradingAccount).where(
+                TradingAccount.user_id == user_id,
+                TradingAccount.account_type == account_type
+            )
+            existing_result = await session.execute(existing_stmt)
+            existing_account = existing_result.scalar_one_or_none()
+            
+            if existing_account:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"User already has a {account_type.value} trading account"
+                )
+            
+            # Create new trading account
+            new_account = TradingAccount(
+                id=uuid4(),
+                user_id=user_id,
+                account_type=account_type,
+                status=AccountStatus.ACTIVE,
+                broker="alpaca",  # Default broker
+                initial_balance=initial_balance,
+                current_balance=initial_balance,
+                buying_power=initial_balance,
+                equity=initial_balance
+            )
+            
+            session.add(new_account)
+            await session.commit()
+            await session.refresh(new_account)
+            
+            return {
+                "message": f"{account_type.value.title()} trading account created successfully",
+                "account_id": str(new_account.id),
+                "account_type": account_type.value,
+                "initial_balance": float(initial_balance)
+            }
+            
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to create trading account: {str(e)}")
 
 
 # Risk Management Endpoints
@@ -355,8 +420,55 @@ async def get_risk_events(
     """
     Get risk events for an account.
     """
-    # Implementation would query risk_events table
-    return []
+    try:
+        from ..core.database import db_manager
+        from ..models.trading import RiskEvent
+        from sqlalchemy import select, and_
+        
+        async with db_manager.session_factory() as session:
+            # Build query conditions
+            conditions = [RiskEvent.account_id == account_id]
+            
+            if severity:
+                conditions.append(RiskEvent.severity == severity)
+            
+            if resolved is not None:
+                conditions.append(RiskEvent.resolved == resolved)
+            
+            # Query risk events
+            stmt = (
+                select(RiskEvent)
+                .where(and_(*conditions))
+                .order_by(RiskEvent.created_at.desc())
+                .limit(limit)
+            )
+            
+            result = await session.execute(stmt)
+            risk_events = result.scalars().all()
+            
+            # Convert to response format
+            events_data = []
+            for event in risk_events:
+                events_data.append({
+                    "id": str(event.id),
+                    "account_id": str(event.account_id),
+                    "event_type": event.event_type,
+                    "severity": event.severity,
+                    "description": event.description,
+                    "data": event.data,
+                    "resolved": event.resolved,
+                    "resolved_at": event.resolved_at.isoformat() if event.resolved_at else None,
+                    "created_at": event.created_at.isoformat()
+                })
+            
+            return {
+                "risk_events": events_data,
+                "total_count": len(events_data),
+                "account_id": str(account_id)
+            }
+            
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to get risk events: {str(e)}")
 
 
 @router.post("/emergency-stop")
@@ -368,12 +480,94 @@ async def emergency_stop_trading(
     Emergency stop: Cancel all pending orders and close all positions.
     """
     try:
-        # Implementation would:
-        # 1. Cancel all pending orders
-        # 2. Create market orders to close all positions
-        # 3. Log emergency stop event
+        from ..core.database import db_manager
+        from ..models.trading import Order, Position, RiskEvent, OrderStatus, PositionSide
+        from sqlalchemy import select, and_, update
+        from uuid import uuid4
+        from datetime import datetime
         
-        return {"message": "Emergency stop not yet implemented"}
+        async with db_manager.session_factory() as session:
+            # 1. Cancel all pending orders
+            pending_statuses = [OrderStatus.PENDING, OrderStatus.SUBMITTED, OrderStatus.PARTIALLY_FILLED]
+            cancel_orders_stmt = (
+                update(Order)
+                .where(
+                    and_(
+                        Order.account_id == account_id,
+                        Order.status.in_(pending_statuses)
+                    )
+                )
+                .values(
+                    status=OrderStatus.CANCELLED,
+                    cancelled_at=datetime.utcnow(),
+                    updated_at=datetime.utcnow()
+                )
+            )
+            cancel_result = await session.execute(cancel_orders_stmt)
+            cancelled_orders = cancel_result.rowcount
+            
+            # 2. Get all open positions that need to be closed
+            positions_stmt = select(Position).where(
+                and_(
+                    Position.account_id == account_id,
+                    Position.quantity != 0,
+                    Position.side != PositionSide.FLAT
+                )
+            )
+            positions_result = await session.execute(positions_stmt)
+            open_positions = positions_result.scalars().all()
+            
+            # 3. Create market orders to close all positions
+            closing_orders_created = 0
+            for position in open_positions:
+                # Determine the opposite side to close the position
+                close_side = OrderSide.SELL if position.side == PositionSide.LONG else OrderSide.BUY
+                
+                # Create closing order (this would normally use the order service)
+                closing_order = Order(
+                    id=uuid4(),
+                    account_id=account_id,
+                    client_order_id=f"emergency_close_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}_{position.symbol}",
+                    symbol=position.symbol,
+                    side=close_side,
+                    order_type="market",
+                    time_in_force="day",
+                    quantity=abs(position.quantity),
+                    status=OrderStatus.PENDING,
+                    notes="Emergency stop - position closure"
+                )
+                session.add(closing_order)
+                closing_orders_created += 1
+            
+            # 4. Log emergency stop event
+            emergency_event = RiskEvent(
+                id=uuid4(),
+                account_id=account_id,
+                event_type="emergency_stop",
+                severity="emergency",
+                description=f"Emergency stop executed: {cancelled_orders} orders cancelled, {closing_orders_created} closing orders created",
+                data={
+                    "cancelled_orders": cancelled_orders,
+                    "closing_orders_created": closing_orders_created,
+                    "positions_closed": len(open_positions),
+                    "triggered_by": current_user["username"],
+                    "timestamp": datetime.utcnow().isoformat()
+                },
+                resolved=False
+            )
+            session.add(emergency_event)
+            
+            await session.commit()
+            
+            return {
+                "message": "Emergency stop executed successfully",
+                "account_id": str(account_id),
+                "cancelled_orders": cancelled_orders,
+                "closing_orders_created": closing_orders_created,
+                "positions_affected": len(open_positions),
+                "event_id": str(emergency_event.id),
+                "timestamp": datetime.utcnow().isoformat()
+            }
         
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Emergency stop failed: {str(e)}")

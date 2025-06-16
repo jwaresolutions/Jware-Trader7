@@ -50,6 +50,72 @@ interface SimpleStrategy {
   timeframe: string;
 }
 
+// Symbol categorization and market data
+const getAvailableSymbols = (): string[] => {
+  return [
+    // US Stocks
+    'AAPL', 'GOOGL', 'MSFT', 'AMZN', 'TSLA', 'META', 'NVDA', 'NFLX', 'AMD', 'INTC',
+    'JPM', 'BAC', 'WMT', 'JNJ', 'PG', 'V', 'MA', 'DIS', 'PYPL', 'ADBE',
+    
+    // Cryptocurrency
+    'BTCUSD', 'ETHUSD', 'ADAUSD', 'SOLUSD', 'DOTUSD', 'AVAXUSD', 'MATICUSD', 'LINKUSD',
+    'LTCUSD', 'XRPUSD', 'DOGEUSD', 'SHIBUSDT', 'UNIUSD', 'ATOMUSD', 'ALGOUSD',
+    
+    // Forex Major Pairs
+    'EURUSD', 'GBPUSD', 'USDJPY', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD',
+    'EURJPY', 'GBPJPY', 'EURGBP', 'AUDJPY', 'EURAUD', 'CHFJPY', 'GBPAUD',
+    
+    // Commodities
+    'XAUUSD', 'XAGUSD', 'USOIL', 'UKOIL', 'NATGAS', 'COPPER', 'PLATINUM',
+    
+    // Indices
+    'SPX500', 'NAS100', 'US30', 'GER30', 'UK100', 'JPN225', 'AUS200',
+    
+    // ETFs
+    'SPY', 'QQQ', 'IWM', 'EEM', 'GLD', 'SLV', 'TLT', 'VIX'
+  ];
+};
+
+const getSymbolCategory = (symbol: string): string => {
+  // Cryptocurrency patterns
+  if (symbol.includes('USD') && (symbol.startsWith('BTC') || symbol.startsWith('ETH') ||
+      symbol.startsWith('ADA') || symbol.startsWith('SOL') || symbol.startsWith('DOT') ||
+      symbol.startsWith('AVAX') || symbol.startsWith('MATIC') || symbol.startsWith('LINK') ||
+      symbol.startsWith('LTC') || symbol.startsWith('XRP') || symbol.startsWith('DOGE') ||
+      symbol.startsWith('SHIB') || symbol.startsWith('UNI') || symbol.startsWith('ATOM') ||
+      symbol.startsWith('ALGO') || symbol.includes('USDT'))) {
+    return '₿ Cryptocurrency';
+  }
+  
+  // Forex patterns
+  if ((symbol.includes('USD') || symbol.includes('EUR') || symbol.includes('GBP') ||
+       symbol.includes('JPY') || symbol.includes('CHF') || symbol.includes('AUD') ||
+       symbol.includes('CAD') || symbol.includes('NZD')) && symbol.length === 6) {
+    return '💱 Forex';
+  }
+  
+  // Commodities patterns
+  if (symbol.startsWith('XAU') || symbol.startsWith('XAG') || symbol.includes('OIL') ||
+      symbol.includes('GAS') || symbol === 'COPPER' || symbol === 'PLATINUM') {
+    return '🥇 Commodities';
+  }
+  
+  // Indices patterns
+  if (symbol.includes('SPX') || symbol.includes('NAS') || symbol.includes('US30') ||
+      symbol.includes('GER') || symbol.includes('UK') || symbol.includes('JPN') ||
+      symbol.includes('AUS') || symbol.length > 4) {
+    return '📈 Indices';
+  }
+  
+  // ETFs (3-letter symbols that are common ETFs)
+  if (['SPY', 'QQQ', 'IWM', 'EEM', 'GLD', 'SLV', 'TLT', 'VIX'].includes(symbol)) {
+    return '🏦 ETFs';
+  }
+  
+  // Default to stocks for short symbols
+  return '📊 Stocks';
+};
+
 const getStrategiesFromStorage = (): SimpleStrategy[] => {
   try {
     const stored = localStorage.getItem('trading-strategies');
@@ -157,7 +223,7 @@ const FunctionalStrategyBuilder: React.FC<{
         isActive: false,
         buyConditions: [],
         sellConditions: [],
-        symbols: ['AAPL'],
+        symbols: ['BTCUSD'],
         timeframe: '1h'
       });
     }
@@ -256,11 +322,21 @@ const FunctionalStrategyBuilder: React.FC<{
               />
               <Autocomplete
                 multiple
-                options={['AAPL', 'GOOGL', 'MSFT', 'AMZN', 'TSLA', 'META', 'NVDA']}
+                freeSolo
+                options={getAvailableSymbols()}
                 value={formData.symbols}
                 onChange={(_, newValue) => setFormData(prev => ({ ...prev, symbols: newValue }))}
                 renderInput={(params) => (
-                  <TextField {...params} label="Trading Symbols" margin="normal" />
+                  <TextField {...params} label="Trading Symbols" margin="normal" helperText="Select from popular symbols or type your own (e.g., BTCUSD, EURUSD)" />
+                )}
+                groupBy={(option) => getSymbolCategory(option)}
+                renderGroup={(params) => (
+                  <Box key={params.key}>
+                    <Typography variant="subtitle2" sx={{ p: 1, fontWeight: 'bold', bgcolor: 'grey.100' }}>
+                      {params.group}
+                    </Typography>
+                    {params.children}
+                  </Box>
                 )}
               />
             </Grid>
@@ -448,7 +524,7 @@ const Strategies: React.FC = () => {
       isActive: false,
       buyConditions: [],
       sellConditions: [],
-      symbols: ['AAPL'],
+      symbols: ['BTCUSD'],
       timeframe: '1h'
     };
     

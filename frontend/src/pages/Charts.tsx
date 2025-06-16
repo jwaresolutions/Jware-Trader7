@@ -2,7 +2,6 @@ import React, { useState, useCallback } from 'react';
 import {
   Box,
   Typography,
-  Alert,
   Dialog,
   DialogTitle,
   DialogContent,
@@ -168,15 +167,6 @@ const Charts: React.FC = () => {
         <Typography variant="h4" component="h1" gutterBottom>
           Trading Charts
         </Typography>
-        <Alert severity="success" sx={{ mt: 1 }}>
-          <strong>Charts Fixed!</strong> The chart display issue has been resolved. You can now add and view multiple charts with various symbols and timeframes.
-        </Alert>
-        <Alert severity="info" sx={{ mt: 1 }}>
-          <strong>Test RSI/MACD Sub-Charts:</strong> Add a chart, then click the chart indicators button (📊) to add RSI and MACD indicators. The sub-charts will display below the main candlestick chart with proper height calculations.
-        </Alert>
-        <Alert severity="info" sx={{ mt: 1 }}>
-          <strong>🆕 Manual Height Adjustment:</strong> You can now customize chart heights! Click the height adjustment button (📏) on any chart or access it via the chart menu. Choose from presets (Small, Medium, Large, X-Large) or set a custom height. Perfect for charts with sub-indicators that need more space!
-        </Alert>
       </Box>
 
       {/* Chart Grid */}

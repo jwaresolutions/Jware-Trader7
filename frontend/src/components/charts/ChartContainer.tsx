@@ -78,14 +78,51 @@ const ChartContainer: React.FC<ChartContainerProps> = ({
       subscribe([symbol], [newTimeframe]);
     }
     
-    // TODO: Fetch historical data for new timeframe
-    // This would typically make an API call to get historical data
-    console.log(`Fetching ${newTimeframe} data for ${symbol}`);
+    // Fetch historical data for new timeframe
+    const fetchHistoricalData = async () => {
+      try {
+        console.log(`Fetching ${newTimeframe} data for ${symbol}`);
+        
+        // Call the API endpoint we implemented
+        const response = await fetch(
+          `/api/market-data/bars/${symbol}?timeframe=${newTimeframe}&limit=100`
+        );
+        
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        
+        const data = await response.json();
+        
+        // Convert API response to chart format
+        const formattedData: ChartDataPoint[] = data.bars.map((bar: any) => ({
+          time: bar.timestamp as Time,
+          open: bar.open,
+          high: bar.high,
+          low: bar.low,
+          close: bar.close,
+          volume: bar.volume,
+        }));
+        
+        setChartData(formattedData);
+        setIsLoading(false);
+        
+      } catch (error) {
+        console.error('Error fetching historical data:', error);
+        setError('Failed to fetch historical data');
+        
+        // Fallback to generated data
+        const realisticData = RealisticMarketDataGenerator.generateRealisticData(
+          symbol,
+          newTimeframe,
+          100
+        );
+        setChartData(realisticData);
+        setIsLoading(false);
+      }
+    };
     
-    // Simulate loading
-    setTimeout(() => {
-      setIsLoading(false);
-    }, 1000);
+    fetchHistoricalData();
   }, [symbol, selectedTimeframe, enableRealTime, subscribe, unsubscribe]);
 
   // Chart interaction handlers

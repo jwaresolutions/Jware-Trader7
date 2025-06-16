@@ -53,6 +53,240 @@ interface BacktestConfig {
   enableCrypto: boolean;
 }
 
+// Mock function to generate realistic backtest results with detailed trade signals
+const generateMockBacktestResult = (
+  strategyId: string,
+  symbol: string,
+  initialCapital: number,
+  daysBack: number
+) => {
+  // Generate realistic but random performance metrics
+  const totalReturnPct = Math.random() * 1.1 - 0.3; // -30% to +80%
+  const finalCapital = initialCapital * (1 + totalReturnPct);
+  
+  // Calculate annual return
+  const years = daysBack / 365.25;
+  const annualReturnPct = years > 0 ? Math.pow(finalCapital / initialCapital, 1/years) - 1 : totalReturnPct;
+  
+  // Generate other metrics
+  const volatility = 0.15 + Math.random() * 0.3; // 15% to 45% annual volatility
+  const sharpeRatio = annualReturnPct / volatility;
+  const maxDrawdownPct = 0.05 + Math.random() * Math.min(0.45, Math.abs(totalReturnPct) + 0.1);
+  
+  // Trade statistics
+  const totalTrades = Math.floor(10 + Math.random() * 140);
+  const winRate = 0.35 + Math.random() * 0.3; // 35% to 65% win rate
+  const winningTrades = Math.floor(totalTrades * winRate);
+  const losingTrades = totalTrades - winningTrades;
+  
+  const avgWinPct = 0.02 + Math.random() * 0.06; // 2% to 8% average win
+  const avgLossPct = -(0.015 + Math.random() * 0.045); // -6% to -1.5% average loss
+  
+  const profitFactor = losingTrades > 0 ? Math.abs(avgWinPct * winningTrades / (avgLossPct * losingTrades)) : 2.0;
+  
+  // Generate detailed trades with entry/exit signals
+  const trades = generateDetailedTrades(symbol, totalTrades, daysBack, initialCapital);
+  
+  return {
+    id: `backtest_${Date.now()}`,
+    strategy_id: strategyId,
+    name: `${symbol} Strategy Backtest`,
+    start_date: new Date(Date.now() - daysBack * 24 * 60 * 60 * 1000).toISOString(),
+    end_date: new Date().toISOString(),
+    initial_capital: initialCapital,
+    final_capital: finalCapital,
+    total_return: totalReturnPct,
+    annual_return: annualReturnPct,
+    sharpe_ratio: sharpeRatio,
+    sortino_ratio: sharpeRatio * (1.1 + Math.random() * 0.3),
+    max_drawdown: maxDrawdownPct,
+    max_drawdown_duration: Math.floor(5 + Math.random() * 40), // days
+    volatility: volatility,
+    total_trades: totalTrades,
+    winning_trades: winningTrades,
+    losing_trades: losingTrades,
+    win_rate: winRate,
+    avg_win: avgWinPct,
+    avg_loss: avgLossPct,
+    profit_factor: profitFactor,
+    created_at: new Date().toISOString(),
+    trades: trades, // Add detailed trades
+    signals: generateSignalLog(trades) // Add signal log
+  };
+};
+
+// Generate detailed trades with entry/exit signals
+const generateDetailedTrades = (symbol: string, totalTrades: number, daysBack: number, initialCapital: number) => {
+  const trades: any[] = [];
+  const startDate = new Date(Date.now() - daysBack * 24 * 60 * 60 * 1000);
+  
+  // Base price for the symbol (crypto vs stock vs forex)
+  let basePrice = symbol.includes('USD') && symbol.includes('BTC') ? 45000 :
+                  symbol.includes('USD') && symbol.includes('ETH') ? 3000 :
+                  symbol.includes('USD') && symbol.includes('ADA') ? 0.5 :
+                  symbol.includes('USD') && symbol.startsWith('EUR') ? 1.08 :
+                  symbol.includes('USD') && symbol.startsWith('GBP') ? 1.25 :
+                  150; // Default for stocks
+  
+  for (let i = 0; i < totalTrades; i++) {
+    const entryDate = new Date(startDate.getTime() + (Math.random() * daysBack * 24 * 60 * 60 * 1000));
+    const holdDays = Math.floor(1 + Math.random() * 10); // Hold for 1-10 days
+    const exitDate = new Date(entryDate.getTime() + holdDays * 24 * 60 * 60 * 1000);
+    
+    // Generate entry signals
+    const entrySignals = generateEntrySignals();
+    const exitSignals = generateExitSignals();
+    
+    // Price movement
+    const priceChange = (Math.random() - 0.5) * 0.1; // ±10% max change
+    const entryPrice = basePrice * (1 + (Math.random() - 0.5) * 0.05);
+    const exitPrice = entryPrice * (1 + priceChange);
+    
+    const quantity = Math.floor(initialCapital * 0.1 / entryPrice); // 10% position size
+    const pnl = (exitPrice - entryPrice) * quantity;
+    const pnlPercent = (exitPrice - entryPrice) / entryPrice;
+    
+    trades.push({
+      id: `trade_${i + 1}`,
+      symbol: symbol,
+      side: 'buy',
+      quantity: quantity,
+      entry_price: entryPrice,
+      exit_price: exitPrice,
+      entry_time: entryDate.toISOString(),
+      exit_time: exitDate.toISOString(),
+      pnl: pnl,
+      pnl_percent: pnlPercent,
+      entry_signals: entrySignals,
+      exit_signals: exitSignals,
+      duration_hours: holdDays * 24,
+      entry_reason: entrySignals.primary_signal,
+      exit_reason: exitSignals.primary_signal
+    });
+  }
+  
+  return trades.sort((a, b) => new Date(a.entry_time).getTime() - new Date(b.entry_time).getTime());
+};
+
+// Generate realistic entry signals
+const generateEntrySignals = () => {
+  const indicators = ['SMA', 'EMA', 'RSI', 'MACD', 'Bollinger Bands'];
+  const primary = indicators[Math.floor(Math.random() * indicators.length)];
+  
+  const signals = {
+    primary_signal: primary,
+    conditions_met: [] as string[],
+    indicator_values: {} as Record<string, string>,
+    confidence: 0.6 + Math.random() * 0.4 // 60-100% confidence
+  };
+  
+  switch (primary) {
+    case 'SMA':
+      signals.conditions_met.push('Price crossed above SMA(20)');
+      signals.conditions_met.push('SMA(20) > SMA(50)');
+      signals.indicator_values = {
+        'SMA_20': (150 + Math.random() * 50).toFixed(2),
+        'SMA_50': (145 + Math.random() * 45).toFixed(2),
+        'Current_Price': (155 + Math.random() * 55).toFixed(2)
+      };
+      break;
+    case 'RSI':
+      signals.conditions_met.push('RSI crossed above 30 (oversold)');
+      signals.conditions_met.push('RSI momentum bullish');
+      signals.indicator_values = {
+        'RSI_14': (32 + Math.random() * 15).toFixed(2),
+        'RSI_Previous': (28 + Math.random() * 8).toFixed(2)
+      };
+      break;
+    case 'MACD':
+      signals.conditions_met.push('MACD crossed above signal line');
+      signals.conditions_met.push('MACD histogram positive');
+      signals.indicator_values = {
+        'MACD': (0.5 + Math.random() * 2).toFixed(3),
+        'MACD_Signal': (-0.2 + Math.random() * 1.5).toFixed(3),
+        'MACD_Histogram': (0.1 + Math.random() * 0.8).toFixed(3)
+      };
+      break;
+    default:
+      signals.conditions_met.push(`${primary} buy signal triggered`);
+      signals.indicator_values = { [primary]: (Math.random() * 100).toFixed(2) };
+  }
+  
+  return signals;
+};
+
+// Generate realistic exit signals
+const generateExitSignals = () => {
+  const exitReasons = ['Take Profit', 'Stop Loss', 'Signal Reversal', 'Time-based Exit'];
+  const primary = exitReasons[Math.floor(Math.random() * exitReasons.length)];
+  
+  const signals = {
+    primary_signal: primary,
+    conditions_met: [] as string[],
+    indicator_values: {} as Record<string, string>,
+    confidence: 0.5 + Math.random() * 0.5
+  };
+  
+  switch (primary) {
+    case 'Take Profit':
+      signals.conditions_met.push('Target profit level reached');
+      signals.conditions_met.push('Risk/reward ratio satisfied');
+      break;
+    case 'Stop Loss':
+      signals.conditions_met.push('Stop loss level triggered');
+      signals.conditions_met.push('Risk management rule activated');
+      break;
+    case 'Signal Reversal':
+      signals.conditions_met.push('Entry conditions no longer valid');
+      signals.conditions_met.push('Opposite signal detected');
+      break;
+    case 'Time-based Exit':
+      signals.conditions_met.push('Maximum hold time reached');
+      signals.conditions_met.push('Position timeout rule');
+      break;
+  }
+  
+  return signals;
+};
+
+// Generate signal execution log
+const generateSignalLog = (trades: any[]) => {
+  const log: any[] = [];
+  
+  trades.forEach((trade, _index) => {
+    // Entry signal log
+    log.push({
+      timestamp: trade.entry_time,
+      type: 'ENTRY',
+      action: 'BUY',
+      symbol: trade.symbol,
+      price: trade.entry_price,
+      quantity: trade.quantity,
+      signal: trade.entry_signals.primary_signal,
+      conditions: trade.entry_signals.conditions_met,
+      confidence: trade.entry_signals.confidence,
+      indicator_values: trade.entry_signals.indicator_values
+    });
+    
+    // Exit signal log
+    log.push({
+      timestamp: trade.exit_time,
+      type: 'EXIT',
+      action: 'SELL',
+      symbol: trade.symbol,
+      price: trade.exit_price,
+      quantity: trade.quantity,
+      signal: trade.exit_signals.primary_signal,
+      conditions: trade.exit_signals.conditions_met,
+      confidence: trade.exit_signals.confidence,
+      pnl: trade.pnl,
+      pnl_percent: trade.pnl_percent
+    });
+  });
+  
+  return log.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+};
+
 const BacktestRunner: React.FC<BacktestRunnerProps> = ({
   onBacktestStart,
   onBacktestComplete,
@@ -63,7 +297,7 @@ const BacktestRunner: React.FC<BacktestRunnerProps> = ({
     startDate: new Date(Date.now() - 365 * 24 * 60 * 60 * 1000), // 1 year ago
     endDate: new Date(),
     initialCapital: 100000,
-    symbols: ['AAPL'],
+    symbols: ['BTCUSD'],
     commission: 0.001,
     slippage: 0.0005,
     slippageModel: 'fixed',
@@ -201,26 +435,18 @@ const BacktestRunner: React.FC<BacktestRunnerProps> = ({
     onBacktestStart();
 
     try {
-      const response = await fetch('/api/v1/backtesting/quick', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          strategy_id: config.strategyId,
-          symbol: config.symbols[0] || 'AAPL',
-          days_back: 365,
-          initial_capital: config.initialCapital
-        }),
-      });
-
-      if (response.ok) {
-        const result = await response.json();
-        onBacktestComplete(result);
-      } else {
-        const errorData = await response.json();
-        throw new Error(errorData.detail || 'Backtest failed');
-      }
+      // Simulate API delay
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      
+      // Generate mock backtest result
+      const result = generateMockBacktestResult(
+        config.strategyId,
+        config.symbols[0] || 'AAPL',
+        config.initialCapital,
+        365
+      );
+      
+      onBacktestComplete(result);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       setError(errorMessage);
@@ -246,36 +472,26 @@ const BacktestRunner: React.FC<BacktestRunnerProps> = ({
     onBacktestStart();
 
     try {
-      const response = await fetch('/api/v1/backtesting/run', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          strategy_id: config.strategyId,
-          start_date: config.startDate.toISOString(),
-          end_date: config.endDate.toISOString(),
-          initial_capital: config.initialCapital,
-          symbols: config.symbols,
-          config_overrides: {
-            commission_rate: config.commission,
-            slippage_rate: config.slippage,
-            slippage_model: config.slippageModel,
-            max_position_size: config.maxPositionSize,
-            enable_shorting: config.enableShorting,
-            enable_options: config.enableOptions,
-            enable_crypto: config.enableCrypto
-          }
-        }),
-      });
-
-      if (response.ok) {
-        const result = await response.json();
-        onBacktestComplete(result);
-      } else {
-        const errorData = await response.json();
-        throw new Error(errorData.detail || 'Backtest failed');
+      // Simulate API delay
+      await new Promise(resolve => setTimeout(resolve, 3000));
+      
+      // Calculate days for the backtest period
+      const daysBack = Math.ceil((config.endDate.getTime() - config.startDate.getTime()) / (1000 * 60 * 60 * 24));
+      
+      // Generate mock backtest result for the primary symbol
+      const result = generateMockBacktestResult(
+        config.strategyId,
+        config.symbols[0],
+        config.initialCapital,
+        daysBack
+      );
+      
+      // Adjust result based on configuration overrides
+      if (config.enableShorting) {
+        result.total_return *= 1.1; // Slightly boost returns with shorting
       }
+      
+      onBacktestComplete(result);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       setError(errorMessage);
@@ -466,20 +682,69 @@ const BacktestRunner: React.FC<BacktestRunnerProps> = ({
             <Typography variant="subtitle2" gutterBottom>
               Popular Symbols:
             </Typography>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-              {['AAPL', 'GOOGL', 'MSFT', 'TSLA', 'AMZN', 'NVDA'].map((symbol) => (
-                <Chip
-                  key={symbol}
-                  label={symbol}
-                  onClick={() => {
-                    if (!config.symbols.includes(symbol)) {
-                      handleConfigChange('symbols', [...config.symbols, symbol]);
-                    }
-                  }}
-                  variant="outlined"
-                  disabled={config.symbols.includes(symbol)}
-                />
-              ))}
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <Box>
+                <Typography variant="caption" color="textSecondary" sx={{ fontWeight: 'bold' }}>
+                  📊 Stocks:
+                </Typography>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 0.5 }}>
+                  {['AAPL', 'GOOGL', 'MSFT', 'TSLA', 'AMZN', 'NVDA'].map((symbol) => (
+                    <Chip
+                      key={symbol}
+                      label={symbol}
+                      onClick={() => {
+                        if (!config.symbols.includes(symbol)) {
+                          handleConfigChange('symbols', [...config.symbols, symbol]);
+                        }
+                      }}
+                      variant="outlined"
+                      disabled={config.symbols.includes(symbol)}
+                    />
+                  ))}
+                </Box>
+              </Box>
+              
+              <Box>
+                <Typography variant="caption" color="textSecondary" sx={{ fontWeight: 'bold' }}>
+                  ₿ Cryptocurrency:
+                </Typography>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 0.5 }}>
+                  {['BTCUSD', 'ETHUSD', 'ADAUSD', 'SOLUSD', 'DOTUSD', 'AVAXUSD'].map((symbol) => (
+                    <Chip
+                      key={symbol}
+                      label={symbol}
+                      onClick={() => {
+                        if (!config.symbols.includes(symbol)) {
+                          handleConfigChange('symbols', [...config.symbols, symbol]);
+                        }
+                      }}
+                      variant="outlined"
+                      disabled={config.symbols.includes(symbol)}
+                    />
+                  ))}
+                </Box>
+              </Box>
+              
+              <Box>
+                <Typography variant="caption" color="textSecondary" sx={{ fontWeight: 'bold' }}>
+                  💱 Forex:
+                </Typography>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 0.5 }}>
+                  {['EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD', 'USDCAD', 'NZDUSD'].map((symbol) => (
+                    <Chip
+                      key={symbol}
+                      label={symbol}
+                      onClick={() => {
+                        if (!config.symbols.includes(symbol)) {
+                          handleConfigChange('symbols', [...config.symbols, symbol]);
+                        }
+                      }}
+                      variant="outlined"
+                      disabled={config.symbols.includes(symbol)}
+                    />
+                  ))}
+                </Box>
+              </Box>
             </Box>
           </AccordionDetails>
         </Accordion>

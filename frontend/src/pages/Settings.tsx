@@ -27,7 +27,11 @@ import {
   TrendingUp,
   Settings as SettingsIcon,
   Visibility,
-  VisibilityOff
+  VisibilityOff,
+  CheckCircle,
+  Error,
+  Info,
+  PlayArrow
 } from '@mui/icons-material';
 
 interface TabPanelProps {
@@ -57,6 +61,8 @@ const Settings: React.FC = () => {
   const [success, setSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showKeys, setShowKeys] = useState(false);
+  const [testResults, setTestResults] = useState<any>(null);
+  const [testingEndpoints, setTestingEndpoints] = useState(false);
 
   // API Keys state
   const [apiKeys, setApiKeys] = useState({
@@ -92,8 +98,28 @@ const Settings: React.FC = () => {
 
   const loadSettings = async () => {
     try {
-      // Load current settings from backend
-      // For now, use default values
+      // Load API keys
+      const apiKeysResponse = await fetch('/api/v1/settings/api-keys', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (apiKeysResponse.ok) {
+        const apiKeysData = await apiKeysResponse.json();
+        if (apiKeysData.configured) {
+          setApiKeys(prev => ({
+            ...prev,
+            alpaca_api_key: apiKeysData.alpaca_api_key || '',
+            alpaca_secret_key: apiKeysData.alpaca_secret_key || '',
+            alpaca_base_url: apiKeysData.alpaca_base_url || prev.alpaca_base_url,
+            polygon_api_key: apiKeysData.polygon_api_key || '',
+            polygon_base_url: apiKeysData.polygon_base_url || prev.polygon_base_url
+          }));
+        }
+      }
+
       setSuccess('Settings loaded successfully');
     } catch (err) {
       setError('Failed to load settings');
@@ -181,6 +207,8 @@ const Settings: React.FC = () => {
   const testApiConnection = async () => {
     setLoading(true);
     setError(null);
+    setSuccess(null);
+    setTestResults(null);
 
     try {
       const response = await fetch('/api/v1/settings/test-connection', {
@@ -193,14 +221,48 @@ const Settings: React.FC = () => {
 
       if (response.ok) {
         const result = await response.json();
-        setSuccess(`API connection test successful! ${result.message}`);
+        setTestResults(result);
+        setSuccess(`API connection test completed with ${result.status} status`);
       } else {
-        setError('API connection test failed');
+        const errorData = await response.json();
+        setError(`API connection test failed: ${errorData.detail || 'Unknown error'}`);
       }
     } catch (err) {
       setError('Failed to test API connection');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const testIndividualEndpoints = async (provider: string) => {
+    setTestingEndpoints(true);
+    setError(null);
+
+    try {
+      const response = await fetch(`/api/v1/settings/test-endpoints?provider=${provider}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        setTestResults(prev => ({
+          ...prev,
+          endpointTests: {
+            ...prev?.endpointTests,
+            [provider]: result
+          }
+        }));
+        setSuccess(`${provider} endpoint tests completed successfully`);
+      } else {
+        setError(`Failed to test ${provider} endpoints`);
+      }
+    } catch (err) {
+      setError(`Failed to test ${provider} endpoints`);
+    } finally {
+      setTestingEndpoints(false);
     }
   };
 
@@ -231,6 +293,7 @@ const Settings: React.FC = () => {
         <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
           <Tabs value={selectedTab} onChange={(e, newValue) => setSelectedTab(newValue)}>
             <Tab icon={<Key />} label="API Keys" />
+            <Tab icon={<Security />} label="API Testing" />
             <Tab icon={<TrendingUp />} label="Trading" />
             <Tab icon={<SettingsIcon />} label="General" />
           </Tabs>
@@ -341,7 +404,7 @@ const Settings: React.FC = () => {
             </Grid>
 
             <Grid item xs={12}>
-              <Box sx={{ display: 'flex', gap: 2 }}>
+              <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
                 <Button
                   variant="contained"
                   onClick={saveApiKeys}
@@ -350,21 +413,210 @@ const Settings: React.FC = () => {
                 >
                   Save API Keys
                 </Button>
-                <Button
-                  variant="outlined"
-                  onClick={testApiConnection}
-                  disabled={loading}
-                  startIcon={<Security />}
-                >
-                  Test Connection
-                </Button>
               </Box>
             </Grid>
           </Grid>
         </TabPanel>
 
-        {/* Trading Settings Tab */}
+        {/* API Testing Tab */}
         <TabPanel value={selectedTab} index={1}>
+          <Typography variant="h6" gutterBottom>
+            API Testing & Diagnostics
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+            Test your API connections and individual endpoints to ensure everything is working correctly.
+          </Typography>
+
+          <Grid container spacing={3}>
+            {/* Connection Tests */}
+            <Grid item xs={12}>
+              <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 3 }}>
+                <Button
+                  variant="outlined"
+                  onClick={testApiConnection}
+                  disabled={loading}
+                  startIcon={<Security />}
+                  size="large"
+                >
+                  Test All Connections
+                </Button>
+                <Button
+                  variant="outlined"
+                  onClick={() => testIndividualEndpoints('alpaca')}
+                  disabled={testingEndpoints}
+                  startIcon={<PlayArrow />}
+                  color="primary"
+                >
+                  Test Alpaca Endpoints
+                </Button>
+                <Button
+                  variant="outlined"
+                  onClick={() => testIndividualEndpoints('polygon')}
+                  disabled={testingEndpoints}
+                  startIcon={<PlayArrow />}
+                  color="secondary"
+                >
+                  Test Polygon Endpoints
+                </Button>
+              </Box>
+            </Grid>
+
+            {/* API Test Results */}
+            {testResults && (
+              <Grid item xs={12}>
+                <Box sx={{ mb: 3 }}>
+                  <Typography variant="h6" gutterBottom>
+                    Test Results
+                  </Typography>
+                  
+                  {/* Overall Status */}
+                  <Alert
+                    severity={testResults.status === 'success' ? 'success' : testResults.status === 'partial' ? 'warning' : 'error'}
+                    sx={{ mb: 2 }}
+                  >
+                    <strong>Overall Status:</strong> {testResults.message}
+                  </Alert>
+
+                  {/* Individual Provider Results */}
+                  <Grid container spacing={2}>
+                    {testResults.results && (
+                      <>
+                        {/* Alpaca Results */}
+                        <Grid item xs={12} md={6}>
+                          <Card variant="outlined">
+                            <CardContent>
+                              <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+                                <Typography variant="h6">Alpaca API</Typography>
+                                {testResults.results.alpaca.status === 'success' ? (
+                                  <CheckCircle color="success" sx={{ ml: 1 }} />
+                                ) : (
+                                  <Error color="error" sx={{ ml: 1 }} />
+                                )}
+                              </Box>
+                              <Typography variant="body2" color="text.secondary">
+                                {testResults.results.alpaca.message}
+                              </Typography>
+                              {testResults.results.alpaca.account_type && (
+                                <Chip
+                                  label={`${testResults.results.alpaca.account_type} trading`}
+                                  size="small"
+                                  color={testResults.results.alpaca.account_type === 'paper' ? 'success' : 'warning'}
+                                  sx={{ mt: 1 }}
+                                />
+                              )}
+                            </CardContent>
+                          </Card>
+                        </Grid>
+
+                        {/* Polygon Results */}
+                        <Grid item xs={12} md={6}>
+                          <Card variant="outlined">
+                            <CardContent>
+                              <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+                                <Typography variant="h6">Polygon API</Typography>
+                                {testResults.results.polygon.status === 'success' ? (
+                                  <CheckCircle color="success" sx={{ ml: 1 }} />
+                                ) : (
+                                  <Error color="error" sx={{ ml: 1 }} />
+                                )}
+                              </Box>
+                              <Typography variant="body2" color="text.secondary">
+                                {testResults.results.polygon.message}
+                              </Typography>
+                              {testResults.results.polygon.endpoints && (
+                                <Box sx={{ mt: 1 }}>
+                                  {testResults.results.polygon.endpoints.map((endpoint: string) => (
+                                    <Chip
+                                      key={endpoint}
+                                      label={endpoint}
+                                      size="small"
+                                      variant="outlined"
+                                      sx={{ mr: 0.5, mb: 0.5 }}
+                                    />
+                                  ))}
+                                </Box>
+                              )}
+                            </CardContent>
+                          </Card>
+                        </Grid>
+                      </>
+                    )}
+
+                    {/* Endpoint Test Results */}
+                    {testResults.endpointTests && (
+                      <>
+                        {Object.entries(testResults.endpointTests).map(([provider, data]: [string, any]) => (
+                          <Grid item xs={12} key={provider}>
+                            <Card variant="outlined">
+                              <CardContent>
+                                <Typography variant="h6" gutterBottom>
+                                  {provider.charAt(0).toUpperCase() + provider.slice(1)} Endpoint Tests
+                                </Typography>
+                                <Grid container spacing={1}>
+                                  {Object.entries(data.endpoints).map(([endpoint, result]: [string, any]) => (
+                                    <Grid item xs={12} sm={6} md={3} key={endpoint}>
+                                      <Box
+                                        sx={{
+                                          p: 1,
+                                          border: 1,
+                                          borderColor: result.status === 'success' ? 'success.main' : 'error.main',
+                                          borderRadius: 1,
+                                          bgcolor: result.status === 'success' ? 'success.light' : 'error.light',
+                                          opacity: 0.1
+                                        }}
+                                      >
+                                        <Box sx={{ display: 'flex', alignItems: 'center', mb: 0.5 }}>
+                                          <Typography variant="caption" fontWeight="bold">
+                                            {endpoint}
+                                          </Typography>
+                                          {result.status === 'success' ? (
+                                            <CheckCircle sx={{ fontSize: 16, ml: 0.5, color: 'success.main' }} />
+                                          ) : (
+                                            <Error sx={{ fontSize: 16, ml: 0.5, color: 'error.main' }} />
+                                          )}
+                                        </Box>
+                                        <Typography variant="caption" display="block">
+                                          {result.message}
+                                        </Typography>
+                                      </Box>
+                                    </Grid>
+                                  ))}
+                                </Grid>
+                              </CardContent>
+                            </Card>
+                          </Grid>
+                        ))}
+                      </>
+                    )}
+                  </Grid>
+                </Box>
+              </Grid>
+            )}
+
+            {/* Quick Diagnostics */}
+            <Grid item xs={12}>
+              <Card variant="outlined">
+                <CardContent>
+                  <Typography variant="h6" gutterBottom>
+                    Quick Diagnostics
+                  </Typography>
+                  <Alert severity="info" sx={{ mb: 2 }}>
+                    <strong>Testing Tips:</strong>
+                    <ul style={{ margin: '8px 0', paddingLeft: '20px' }}>
+                      <li>Ensure your API keys are correctly entered in the API Keys tab</li>
+                      <li>For Alpaca, use paper trading for testing unless you want to use real money</li>
+                      <li>Polygon requires a valid subscription for real-time data</li>
+                      <li>Individual endpoint tests will show detailed connectivity for specific functions</li>
+                    </ul>
+                  </Alert>
+                </CardContent>
+              </Card>
+            </Grid>
+          </Grid>
+        </TabPanel>
+
+        {/* Trading Settings Tab */}
+        <TabPanel value={selectedTab} index={2}>
           <Typography variant="h6" gutterBottom>
             Trading Configuration
           </Typography>
@@ -456,7 +708,7 @@ const Settings: React.FC = () => {
         </TabPanel>
 
         {/* General Settings Tab */}
-        <TabPanel value={selectedTab} index={2}>
+        <TabPanel value={selectedTab} index={3}>
           <Typography variant="h6" gutterBottom>
             General Configuration
           </Typography>
