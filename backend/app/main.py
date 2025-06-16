@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 import logging
 
 # Import API routers
-from .api import backtesting, market_data, strategies, trading, settings, multi_asset_trading, analyst_data
+from .api import backtesting, strategies, trading, settings, multi_asset_trading, analyst_data
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -31,7 +31,6 @@ app.add_middleware(
 )
 
 # Include API routers
-app.include_router(market_data.router)
 app.include_router(strategies.router)
 app.include_router(backtesting.router)
 app.include_router(trading.router)  # New Phase 7 trading endpoints

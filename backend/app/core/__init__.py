@@ -1,1 +1,1 @@
-# Core modules for the trading system
+# Core module
