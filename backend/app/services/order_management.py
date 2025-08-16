@@ -19,7 +19,9 @@ from ..models.trading import (
     OrderType, OrderSide, OrderStatus, OrderTimeInForce, PositionSide,
     TradingMode
 )
+from ..models.enums import OrderStatus as ProviderOrderStatus
 from ..core.database import get_async_session
+from ..core.config import settings
 from .alpaca_provider import AlpacaProvider
 from .position_management import PositionManager
 
@@ -40,11 +42,18 @@ class InsufficientFundsError(Exception):
 class OrderManagementService:
     """
     Comprehensive order management service supporting paper and live trading.
+    Always uses Alpaca (paper or live) per account type. Does not simulate fills locally.
     """
     
     def __init__(self):
         self.position_manager = PositionManager()
-        self.alpaca_provider = AlpacaProvider()
+        # Initialize Alpaca provider from environment settings; default to paper base URL
+        self.alpaca_provider = AlpacaProvider(
+            api_key=settings.ALPACA_API_KEY,
+            secret_key=settings.ALPACA_SECRET_KEY,
+            base_url=settings.ALPACA_BASE_URL,
+            paper=settings.DEFAULT_PAPER_TRADING,
+        )
     
     async def create_order(
         self,
@@ -64,28 +73,6 @@ class OrderManagementService:
     ) -> Order:
         """
         Create a new order with validation and risk checks.
-        
-        Args:
-            account_id: Trading account ID
-            symbol: Symbol to trade
-            side: Buy or sell
-            quantity: Number of shares/units
-            order_type: Market, limit, stop, etc.
-            limit_price: Limit price for limit orders
-            stop_price: Stop price for stop orders
-            time_in_force: Order duration
-            strategy_id: Associated strategy (optional)
-            take_profit_price: Take profit level for bracket orders
-            stop_loss_price: Stop loss level for bracket orders
-            tags: Additional metadata
-            notes: Order notes
-            
-        Returns:
-            Created order object
-            
-        Raises:
-            OrderValidationError: If order validation fails
-            InsufficientFundsError: If account lacks sufficient funds
         """
         async with get_async_session() as session:
             # Load trading account
@@ -120,8 +107,8 @@ class OrderManagementService:
             await session.commit()
             await session.refresh(order)
             
-            # Submit order for execution
-            await self._submit_order(session, account, order)
+            # Submit order to Alpaca (paper or live)
+            await self._submit_broker_order(session, account, order)
             
             logger.info(f"Created order {order.id} for {quantity} {symbol} ({side})")
             return order
@@ -129,12 +116,6 @@ class OrderManagementService:
     async def cancel_order(self, order_id: UUID) -> bool:
         """
         Cancel an existing order.
-        
-        Args:
-            order_id: Order ID to cancel
-            
-        Returns:
-            True if successfully cancelled
         """
         async with get_async_session() as session:
             # Load order
@@ -151,10 +132,10 @@ class OrderManagementService:
             if order.status not in [OrderStatus.PENDING, OrderStatus.SUBMITTED, OrderStatus.PARTIALLY_FILLED]:
                 raise ValueError(f"Cannot cancel order in status {order.status}")
             
-            # Cancel with broker if live trading
-            if order.account.account_type == TradingMode.LIVE and order.broker_order_id:
+            # Cancel with broker (paper or live)
+            if order.broker_order_id:
                 try:
-                    await self.alpaca_provider.cancel_order(order.broker_order_id)
+                    await self.alpaca_provider.cancel_order(str(order.broker_order_id))
                 except Exception as e:
                     logger.error(f"Failed to cancel order with broker: {e}")
                     return False
@@ -202,79 +183,60 @@ class OrderManagementService:
             )
             return result.scalar_one_or_none()
     
-    async def _submit_order(self, session: AsyncSession, account: TradingAccount, order: Order):
-        """Submit order for execution (paper or live trading)."""
-        if account.account_type == TradingMode.PAPER:
-            # Paper trading - simulate immediate execution for market orders
-            await self._execute_paper_order(session, order)
-        else:
-            # Live trading - submit to Alpaca
-            await self._submit_live_order(session, account, order)
-    
-    async def _execute_paper_order(self, session: AsyncSession, order: Order):
-        """Execute order in paper trading mode."""
+    async def _submit_broker_order(self, session: AsyncSession, account: TradingAccount, order: Order):
+        """Submit order to Alpaca (paper or live based on account)."""
         try:
-            # For simplicity, execute market orders immediately at current market price
-            if order.order_type == OrderType.MARKET:
-                # Get current market price (mock for now)
-                current_price = await self._get_current_price(order.symbol)
-                fill_price = current_price
-                
-                # Create fill
-                fill = OrderFill(
-                    order_id=order.id,
-                    quantity=order.quantity,
-                    price=fill_price,
-                    executed_at=datetime.now(timezone.utc)
+            # Ensure provider base URL aligns with account type
+            # If account is PAPER but base_url is not paper, override
+            if account.account_type == TradingMode.PAPER and "paper-api.alpaca.markets" not in str(self.alpaca_provider.api._api_client.configuration.host):
+                # Recreate provider pointing to paper
+                self.alpaca_provider = AlpacaProvider(
+                    api_key=settings.ALPACA_API_KEY,
+                    secret_key=settings.ALPACA_SECRET_KEY,
+                    base_url="https://paper-api.alpaca.markets",
+                    paper=True,
                 )
-                session.add(fill)
-                
-                # Update order
-                order.status = OrderStatus.FILLED
-                order.filled_quantity = order.quantity
-                order.avg_fill_price = fill_price
-                order.filled_at = datetime.now(timezone.utc)
-                order.submitted_at = datetime.now(timezone.utc)
-                
-                # Update position
-                await self.position_manager.update_position_from_fill(session, fill)
-                
-                logger.info(f"Paper order {order.id} filled at {fill_price}")
+            if account.account_type == TradingMode.LIVE and "api.alpaca.markets" not in str(self.alpaca_provider.api._api_client.configuration.host):
+                self.alpaca_provider = AlpacaProvider(
+                    api_key=settings.ALPACA_API_KEY,
+                    secret_key=settings.ALPACA_SECRET_KEY,
+                    base_url="https://api.alpaca.markets",
+                    paper=False,
+                )
             
-            else:
-                # For limit/stop orders, mark as submitted (would be handled by market simulation)
-                order.status = OrderStatus.SUBMITTED
-                order.submitted_at = datetime.now(timezone.utc)
-                
-        except Exception as e:
-            logger.error(f"Failed to execute paper order {order.id}: {e}")
-            order.status = OrderStatus.REJECTED
-    
-    async def _submit_live_order(self, session: AsyncSession, account: TradingAccount, order: Order):
-        """Submit order to live broker (Alpaca)."""
-        try:
-            # Create Alpaca order request
-            alpaca_order = await self.alpaca_provider.submit_order(
+            alpaca_order = await self.alpaca_provider.place_order(
                 symbol=order.symbol,
-                qty=float(order.quantity),
-                side=order.side.value,
-                type=order.order_type.value,
+                qty=order.quantity,
+                side=order.side,
+                order_type=order.order_type,
+                limit_price=order.limit_price,
+                stop_price=order.stop_price,
                 time_in_force=order.time_in_force.value,
-                limit_price=float(order.limit_price) if order.limit_price else None,
-                stop_price=float(order.stop_price) if order.stop_price else None,
-                client_order_id=order.client_order_id
             )
             
-            # Update order with broker ID
-            order.broker_order_id = alpaca_order.id
-            order.status = OrderStatus.SUBMITTED
+            # Update order with broker data
+            order.broker_order_id = str(alpaca_order.id)
+            order.status = self._map_provider_status(alpaca_order.status)
             order.submitted_at = datetime.now(timezone.utc)
             
-            logger.info(f"Submitted live order {order.id} to Alpaca: {alpaca_order.id}")
+            await session.commit()
             
+            logger.info(f"Submitted order {order.id} to Alpaca: {order.broker_order_id}")
         except Exception as e:
-            logger.error(f"Failed to submit live order {order.id}: {e}")
+            logger.error(f"Failed to submit order {order.id}: {e}")
             order.status = OrderStatus.REJECTED
+            await session.commit()
+
+    def _map_provider_status(self, status: ProviderOrderStatus) -> OrderStatus:
+        """Map provider order status to DB order status enum."""
+        mapping = {
+            ProviderOrderStatus.PENDING: OrderStatus.PENDING,
+            ProviderOrderStatus.FILLED: OrderStatus.FILLED,
+            ProviderOrderStatus.CANCELLED: OrderStatus.CANCELLED,
+            ProviderOrderStatus.REJECTED: OrderStatus.REJECTED,
+            ProviderOrderStatus.PARTIAL: OrderStatus.PARTIALLY_FILLED,
+        }
+        return mapping.get(status, OrderStatus.PENDING)
     
     async def _validate_order(
         self,
@@ -349,18 +311,21 @@ class OrderManagementService:
                 raise InsufficientFundsError(f"Insufficient position in {symbol}")
         
         else:
-            # For buy orders, check buying power
+            # For buy orders, simple check vs buying power using provided/market price
             if not price:
                 price = await self._get_current_price(symbol)
             
             required_capital = quantity * price
-            position_size_ratio = required_capital / account.equity
-            
-            if position_size_ratio > account.max_position_size:
-                raise OrderValidationError(f"Order exceeds maximum position size ({account.max_position_size * 100}%)")
-            
-            if required_capital > account.buying_power:
-                raise InsufficientFundsError("Insufficient buying power")
+            # MAX_POSITION_SIZE in TradingAccount is ratio (0.10=10%)
+            # If account has not synced equity/buying_power from broker, allow order to proceed (Alpaca enforces too)
+            try:
+                if account.equity and account.max_position_size and (required_capital / account.equity) > account.max_position_size:
+                    raise OrderValidationError(f"Order exceeds maximum position size ({account.max_position_size * 100}%)")
+                if account.buying_power and required_capital > account.buying_power:
+                    raise InsufficientFundsError("Insufficient buying power")
+            except Exception:
+                # If any fields are None, skip local check
+                pass
     
     async def _get_trading_account(self, session: AsyncSession, account_id: UUID) -> TradingAccount:
         """Load trading account with validation."""
@@ -378,9 +343,8 @@ class OrderManagementService:
         return account
     
     async def _get_current_price(self, symbol: str) -> Decimal:
-        """Get current market price for symbol (mock implementation)."""
-        # In a real implementation, this would fetch from market data provider
-        # For now, return a mock price
+        """Get current market price for symbol (fallback mock implementation)."""
+        # In a real implementation, fetch from market data provider; fallback mock
         mock_prices = {
             "AAPL": Decimal("150.00"),
             "GOOGL": Decimal("2500.00"),

@@ -43,8 +43,10 @@ app.add_middleware(
 app.mount("/socket.io", socket_app)
 
 # Store runtime configuration on app state
-app.state.paper_trading = os.getenv("PAPER_TRADING", "true").lower() in ("1", "true", "yes")
-app.state.live_trading = os.getenv("LIVE_TRADING", "false").lower() in ("1", "true", "yes")
+_paper_flag = os.getenv("PAPER_TRADING") or os.getenv("DEFAULT_PAPER_TRADING", "true")
+app.state.paper_trading = str(_paper_flag).lower() in ("1", "true", "yes")
+_live_flag = os.getenv("LIVE_TRADING", "false")
+app.state.live_trading = str(_live_flag).lower() in ("1", "true", "yes")
 
 # Include API routers
 app.include_router(strategies.router)

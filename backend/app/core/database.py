@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sess
 from sqlalchemy.orm import DeclarativeMeta
 from sqlalchemy.pool import NullPool
 import structlog
+from contextlib import asynccontextmanager
 
 from app.core.config import settings
 
@@ -70,6 +71,20 @@ async def close_db() -> None:
 
 async def get_db() -> AsyncSession:
     """Dependency to get database session."""
+    async with AsyncSessionLocal() as session:
+        try:
+            yield session
+        except Exception as e:
+            await session.rollback()
+            logger.error(f"Database session error: {e}")
+            raise
+        finally:
+            await session.close()
+
+
+@asynccontextmanager
+async def get_async_session() -> AsyncSession:
+    """Async context manager to get a database session (non-FastAPI dependency use)."""
     async with AsyncSessionLocal() as session:
         try:
             yield session
