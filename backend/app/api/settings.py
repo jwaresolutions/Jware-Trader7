@@ -190,11 +190,11 @@ async def test_api_connection(
             )
             
             # Test basic API call
-            account_info = await alpaca.get_account_info()
-            if account_info:
+            account_info = await alpaca.get_account()
+            if account_info and getattr(account_info, 'equity', None) is not None:
                 results["alpaca"] = {
                     "status": "success",
-                    "message": f"Connected to Alpaca ({account_info.get('status', 'unknown')} account)"
+                    "message": f"Connected to Alpaca (account)"
                 }
             else:
                 results["alpaca"] = {

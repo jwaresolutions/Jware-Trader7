@@ -2,10 +2,15 @@
 Main FastAPI application entry point.
 """
 
+import os
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 import logging
+
+# Socket.IO integration
+import socketio
+from socketio import ASGIApp
 
 # Import API routers
 from .api import backtesting, strategies, trading, settings, multi_asset_trading, analyst_data
@@ -13,6 +18,10 @@ from .api import backtesting, strategies, trading, settings, multi_asset_trading
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+# Create Socket.IO server
+sio = socketio.AsyncServer(async_mode="asgi", cors_allowed_origins="*")
+socket_app = ASGIApp(sio)
 
 # Create FastAPI app
 app = FastAPI(
@@ -30,6 +39,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Mount Socket.IO ASGI app under /socket.io
+app.mount("/socket.io", socket_app)
+
+# Store runtime configuration on app state
+app.state.paper_trading = os.getenv("PAPER_TRADING", "true").lower() in ("1", "true", "yes")
+app.state.live_trading = os.getenv("LIVE_TRADING", "false").lower() in ("1", "true", "yes")
+
 # Include API routers
 app.include_router(strategies.router)
 app.include_router(backtesting.router)
@@ -38,21 +54,32 @@ app.include_router(settings.router)  # New settings endpoints for API key config
 app.include_router(multi_asset_trading.router)  # New Week 16 multi-asset trading endpoints
 app.include_router(analyst_data.router)  # New Week 17 analyst data endpoints
 
+# Socket.IO event handlers
+@sio.event
+async def connect(sid, environ):
+    logger.info(f"Socket.IO client connected: {sid}")
+
+@sio.event
+async def disconnect(sid):
+    logger.info(f"Socket.IO client disconnected: {sid}")
+
 # Health check endpoint
 @app.get("/health")
 async def health_check():
     """Health check endpoint."""
     return JSONResponse({
         "status": "healthy",
-        "environment": "development",
+        "environment": os.getenv("ENVIRONMENT", "development"),
         "version": "1.0.0",
         "phase": "7",
         "features": [
             "market_data",
-            "strategies", 
+            "strategies",
             "backtesting",
             "trading_integration"  # New in Phase 7
-        ]
+        ],
+        "paper_trading": app.state.paper_trading,
+        "live_trading": app.state.live_trading
     })
 
 # Root endpoint

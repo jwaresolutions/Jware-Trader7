@@ -6,6 +6,7 @@ python-multipart==0.0.6
 # Database
 asyncpg==0.29.0
 sqlalchemy[asyncio]==2.0.23
+sqlalchemy-utils==0.41.1
 alembic==1.12.1
 psycopg2-binary==2.9.9
 
@@ -31,9 +32,10 @@ numpy==1.25.2
 httpx==0.25.2
 aiohttp==3.8.2
 
-# WebSocket
+# WebSocket / Socket.IO
 websockets==10.4
 python-socketio==5.9.0
+python-engineio==4.4.0
 
 # Authentication and security
 python-jose[cryptography]==3.3.0
@@ -43,7 +45,7 @@ passlib[bcrypt]==1.7.4
 celery[redis]==5.3.4
 
 # Logging and monitoring
-structlog==23.2.0
+structlog==23.1.0
 prometheus-client==0.19.0
 
 # Testing
@@ -64,10 +66,8 @@ pytz==2023.3
 
 # Mathematical and financial calculations
 scipy==1.11.4
-quantlib==1.32
 
 # Data processing
 pyarrow==14.0.1
 
-# Async utilities
-asyncio-mqtt==0.16.1
+# Note: removed heavy/unused packages (quantlib, asyncio-mqtt) to reduce image size

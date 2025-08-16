@@ -6,24 +6,20 @@ import {
   IconButton,
   Box,
   Badge,
-  Avatar,
   Menu,
   MenuItem,
   Divider,
-  Button,
   useTheme,
 } from '@mui/material';
 import {
   Menu as MenuIcon,
   Notifications as NotificationsIcon,
-  AccountCircle,
   Settings as SettingsIcon,
-  Logout as LogoutIcon,
   DarkMode as DarkModeIcon,
   LightMode as LightModeIcon,
 } from '@mui/icons-material';
 import { useSelector, useDispatch } from 'react-redux';
-import { RootState, uiActions, authActions } from '../../store/store.ts';
+import { RootState, uiActions } from '../../store/store.ts';
 
 interface NavigationProps {
   onDrawerToggle: () => void;
@@ -32,20 +28,9 @@ interface NavigationProps {
 const Navigation: React.FC<NavigationProps> = ({ onDrawerToggle }) => {
   const theme = useTheme();
   const dispatch = useDispatch();
-  
-  const { user, isAuthenticated } = useSelector((state: RootState) => state.auth);
   const { notifications, theme: currentTheme } = useSelector((state: RootState) => state.ui);
   
-  const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
   const [notificationAnchor, setNotificationAnchor] = React.useState<null | HTMLElement>(null);
-
-  const handleProfileMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
-    setAnchorEl(event.currentTarget);
-  };
-
-  const handleProfileMenuClose = () => {
-    setAnchorEl(null);
-  };
 
   const handleNotificationClick = (event: React.MouseEvent<HTMLElement>) => {
     setNotificationAnchor(event.currentTarget);
@@ -57,11 +42,6 @@ const Navigation: React.FC<NavigationProps> = ({ onDrawerToggle }) => {
 
   const handleThemeToggle = () => {
     dispatch(uiActions.setTheme(currentTheme === 'light' ? 'dark' : 'light'));
-  };
-
-  const handleLogout = () => {
-    dispatch(authActions.logout());
-    handleProfileMenuClose();
   };
 
   const unreadNotifications = notifications.filter((n: any) => !n.read).length;
@@ -104,82 +84,12 @@ const Navigation: React.FC<NavigationProps> = ({ onDrawerToggle }) => {
             </Badge>
           </IconButton>
 
-          {/* Profile Menu */}
-          {isAuthenticated ? (
-            <>
-              <IconButton
-                size="large"
-                edge="end"
-                aria-label="account of current user"
-                aria-haspopup="true"
-                onClick={handleProfileMenuOpen}
-                color="inherit"
-              >
-                {(user as any)?.avatar ? (
-                  <Avatar
-                    src={(user as any).avatar}
-                    alt={(user as any).name || (user as any).email}
-                    sx={{ width: 32, height: 32 }}
-                  />
-                ) : (
-                  <AccountCircle />
-                )}
-              </IconButton>
-            </>
-          ) : (
-            <Button color="inherit" variant="outlined" size="small">
-              Login
-            </Button>
-          )}
+          {/* Settings Icon */}
+          <IconButton color="inherit" component="a" href="/settings">
+            <SettingsIcon />
+          </IconButton>
         </Box>
 
-        {/* Profile Menu */}
-        <Menu
-          anchorEl={anchorEl}
-          id="account-menu"
-          open={Boolean(anchorEl)}
-          onClose={handleProfileMenuClose}
-          onClick={handleProfileMenuClose}
-          PaperProps={{
-            elevation: 0,
-            sx: {
-              overflow: 'visible',
-              filter: 'drop-shadow(0px 2px 8px rgba(0,0,0,0.32))',
-              mt: 1.5,
-              '& .MuiAvatar-root': {
-                width: 32,
-                height: 32,
-                ml: -0.5,
-                mr: 1,
-              },
-            },
-          }}
-          transformOrigin={{ horizontal: 'right', vertical: 'top' }}
-          anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
-        >
-          {user && (
-            <>
-              <MenuItem>
-                <Avatar sx={{ mr: 2 }} />
-                <Box>
-                  <Typography variant="body2">{(user as any)?.name || 'User'}</Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {(user as any)?.email}
-                  </Typography>
-                </Box>
-              </MenuItem>
-              <Divider />
-            </>
-          )}
-          <MenuItem onClick={handleProfileMenuClose}>
-            <SettingsIcon sx={{ mr: 2 }} />
-            Settings
-          </MenuItem>
-          <MenuItem onClick={handleLogout}>
-            <LogoutIcon sx={{ mr: 2 }} />
-            Logout
-          </MenuItem>
-        </Menu>
 
         {/* Notifications Menu */}
         <Menu

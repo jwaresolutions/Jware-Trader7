@@ -14,9 +14,15 @@ interface AuthState {
   error: string | null;
 }
 
+// In single-user mode, we're always authenticated
 const initialState: AuthState = {
-  user: null,
-  isAuthenticated: false,
+  user: {
+    id: 'single_user',
+    email: 'trader@local',
+    firstName: 'Trader',
+    lastName: '7'
+  },
+  isAuthenticated: true,
   isLoading: false,
   error: null,
 };
@@ -25,30 +31,12 @@ const authSlice = createSlice({
   name: 'auth',
   initialState,
   reducers: {
-    loginStart: (state) => {
-      state.isLoading = true;
-      state.error = null;
-    },
-    loginSuccess: (state, action: PayloadAction<User>) => {
-      state.isLoading = false;
-      state.isAuthenticated = true;
-      state.user = action.payload;
-      state.error = null;
-    },
-    loginFailure: (state, action: PayloadAction<string>) => {
-      state.isLoading = false;
-      state.isAuthenticated = false;
-      state.user = null;
-      state.error = action.payload;
-    },
-    logout: (state) => {
-      state.isAuthenticated = false;
-      state.user = null;
-      state.error = null;
-    },
-    clearError: (state) => {
-      state.error = null;
-    },
+    // In single-user mode, these actions don't change the state
+    loginStart: (state) => state,
+    loginSuccess: (state) => state,
+    loginFailure: (state) => state,
+    logout: (state) => state,
+    clearError: (state) => state,
   },
 });
 

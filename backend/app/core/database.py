@@ -2,7 +2,10 @@
 Database configuration and session management for PostgreSQL/TimescaleDB.
 """
 
+from typing import Dict, Any, Optional
+
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
+from sqlalchemy.orm import DeclarativeMeta
 from sqlalchemy.pool import NullPool
 import structlog
 
@@ -21,11 +24,8 @@ engine = create_async_engine(
 
 # Create async session factory
 AsyncSessionLocal = async_sessionmaker(
-    bind=engine,
-    class_=AsyncSession,
-    expire_on_commit=False,
-    autocommit=False,
-    autoflush=False,
+    engine,
+    expire_on_commit=False
 )
 
 
@@ -88,7 +88,7 @@ class DatabaseManager:
         self.engine = engine
         self.session_factory = AsyncSessionLocal
     
-    async def execute_query(self, query: str, params: dict = None):
+    async def execute_query(self, query: str, params: Optional[Dict[str, Any]] = None):
         """Execute a raw SQL query."""
         async with self.session_factory() as session:
             try:
@@ -100,7 +100,7 @@ class DatabaseManager:
                 logger.error(f"Query execution failed: {e}")
                 raise
     
-    async def fetch_one(self, query: str, params: dict = None):
+    async def fetch_one(self, query: str, params: Optional[Dict[str, Any]] = None):
         """Fetch a single row from a query."""
         async with self.session_factory() as session:
             try:
@@ -110,7 +110,7 @@ class DatabaseManager:
                 logger.error(f"Fetch one failed: {e}")
                 raise
     
-    async def fetch_all(self, query: str, params: dict = None):
+    async def fetch_all(self, query: str, params: Optional[Dict[str, Any]] = None):
         """Fetch all rows from a query."""
         async with self.session_factory() as session:
             try:

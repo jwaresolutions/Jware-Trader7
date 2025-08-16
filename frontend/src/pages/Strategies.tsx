@@ -25,7 +25,6 @@ import {
   Tabs,
   Tab,
   MenuItem,
-  Autocomplete,
 } from '@mui/material';
 import {
   Add as AddIcon,
@@ -37,35 +36,46 @@ import {
   Assessment as AssessmentIcon,
 } from '@mui/icons-material';
 
-// Simple localStorage-based strategy management
-interface SimpleStrategy {
+// Strategy interfaces matching API structure
+interface StrategyCondition {
   id: string;
-  name: string;
-  description: string;
-  created: string;
-  isActive: boolean;
-  buyConditions: any[];
-  sellConditions: any[];
-  symbols: string[];
+  type: string;
+  indicator?: string;
+  operator: string;
+  value: number;
   timeframe: string;
 }
 
-const getStrategiesFromStorage = (): SimpleStrategy[] => {
-  try {
-    const stored = localStorage.getItem('trading-strategies');
-    return stored ? JSON.parse(stored) : [];
-  } catch {
-    return [];
-  }
-};
+interface StrategyRule {
+  id: string;
+  type: string;
+  conditions: StrategyCondition[];
+  logic: string;
+}
 
-const saveStrategiesToStorage = (strategies: SimpleStrategy[]) => {
-  try {
-    localStorage.setItem('trading-strategies', JSON.stringify(strategies));
-  } catch (error) {
-    console.error('Failed to save strategies:', error);
-  }
-};
+interface RiskManagement {
+  stop_loss_percent?: number;
+  take_profit_percent?: number;
+  position_size_percent: number;
+  max_positions: number;
+  use_trailing_stop: boolean;
+  trailing_stop_percent?: number;
+}
+
+interface Strategy {
+  id: string;
+  name: string;
+  description?: string;
+  rules: StrategyRule[];
+  risk_management: RiskManagement;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+  backtest_count: number;
+  avg_return?: number;
+  max_drawdown?: number;
+  sharpe_ratio?: number;
+}
 
 // Simple Strategy Builder Modal Component
 const SimpleStrategyBuilder: React.FC<{ open: boolean; onClose: () => void; onSave: (name: string, description: string) => void }> = ({ open, onClose, onSave }) => {
@@ -119,22 +129,43 @@ const SimpleStrategyBuilder: React.FC<{ open: boolean; onClose: () => void; onSa
 // Functional Strategy Builder Component
 const FunctionalStrategyBuilder: React.FC<{
   open: boolean;
-  strategy: SimpleStrategy | null;
+  strategy: Strategy | null;
   onClose: () => void;
-  onSave: (strategy: SimpleStrategy) => void;
+  onSave: (strategy: Strategy) => void;
 }> = ({ open, strategy, onClose, onSave }) => {
   const [activeTab, setActiveTab] = useState(0);
-  const [formData, setFormData] = useState<SimpleStrategy>({
+  const [formData, setFormData] = useState<Strategy>({
     id: '',
     name: '',
     description: '',
-    created: new Date().toISOString(),
-    isActive: false,
-    buyConditions: [],
-    sellConditions: [],
-    symbols: ['AAPL'],
-    timeframe: '1h'
+    rules: [
+      {
+        id: 'buy_rule',
+        type: 'buy',
+        conditions: [],
+        logic: 'and'
+      },
+      {
+        id: 'sell_rule',
+        type: 'sell',
+        conditions: [],
+        logic: 'and'
+      }
+    ],
+    risk_management: {
+      position_size_percent: 10,
+      max_positions: 5,
+      use_trailing_stop: false
+    },
+    active: false,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    backtest_count: 0
   });
+
+  // Helper functions to work with conditions
+  const getBuyConditions = () => formData.rules.find(r => r.type === 'buy')?.conditions || [];
+  const getSellConditions = () => formData.rules.find(r => r.type === 'sell')?.conditions || [];
 
   const [newCondition, setNewCondition] = useState({
     type: 'buy' as 'buy' | 'sell',
@@ -153,12 +184,29 @@ const FunctionalStrategyBuilder: React.FC<{
         id: `strategy_${Date.now()}`,
         name: '',
         description: '',
-        created: new Date().toISOString(),
-        isActive: false,
-        buyConditions: [],
-        sellConditions: [],
-        symbols: ['AAPL'],
-        timeframe: '1h'
+        rules: [
+          {
+            id: 'buy_rule',
+            type: 'buy',
+            conditions: [],
+            logic: 'and'
+          },
+          {
+            id: 'sell_rule',
+            type: 'sell',
+            conditions: [],
+            logic: 'and'
+          }
+        ],
+        risk_management: {
+          position_size_percent: 10,
+          max_positions: 5,
+          use_trailing_stop: false
+        },
+        active: false,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        backtest_count: 0
       });
     }
   }, [strategy, open]);
@@ -168,7 +216,7 @@ const FunctionalStrategyBuilder: React.FC<{
       onSave({
         ...formData,
         name: formData.name.trim(),
-        description: formData.description.trim()
+        description: formData.description?.trim() || ''
       });
     }
   };
@@ -181,17 +229,25 @@ const FunctionalStrategyBuilder: React.FC<{
         description: `${newCondition.indicator}(${newCondition.period}) ${newCondition.operator} ${newCondition.value}`
       };
 
-      if (newCondition.type === 'buy') {
-        setFormData(prev => ({
-          ...prev,
-          buyConditions: [...prev.buyConditions, condition]
-        }));
-      } else {
-        setFormData(prev => ({
-          ...prev,
-          sellConditions: [...prev.sellConditions, condition]
-        }));
-      }
+      setFormData(prev => ({
+        ...prev,
+        rules: prev.rules.map(rule => {
+          if (rule.type === newCondition.type) {
+            return {
+              ...rule,
+              conditions: [...rule.conditions, {
+                id: condition.id,
+                type: 'indicator',
+                indicator: newCondition.indicator,
+                operator: newCondition.operator,
+                value: newCondition.value,
+                timeframe: '1d'
+              }]
+            };
+          }
+          return rule;
+        })
+      }));
 
       // Reset condition form
       setNewCondition({
@@ -206,17 +262,18 @@ const FunctionalStrategyBuilder: React.FC<{
   };
 
   const handleRemoveCondition = (conditionId: string, type: 'buy' | 'sell') => {
-    if (type === 'buy') {
-      setFormData(prev => ({
-        ...prev,
-        buyConditions: prev.buyConditions.filter((c: any) => c.id !== conditionId)
-      }));
-    } else {
-      setFormData(prev => ({
-        ...prev,
-        sellConditions: prev.sellConditions.filter((c: any) => c.id !== conditionId)
-      }));
-    }
+    setFormData(prev => ({
+      ...prev,
+      rules: prev.rules.map(rule => {
+        if (rule.type === type) {
+          return {
+            ...rule,
+            conditions: rule.conditions.filter(c => c.id !== conditionId)
+          };
+        }
+        return rule;
+      })
+    }));
   };
 
   return (
@@ -254,32 +311,10 @@ const FunctionalStrategyBuilder: React.FC<{
                 rows={3}
                 margin="normal"
               />
-              <Autocomplete
-                multiple
-                options={['AAPL', 'GOOGL', 'MSFT', 'AMZN', 'TSLA', 'META', 'NVDA']}
-                value={formData.symbols}
-                onChange={(_, newValue) => setFormData(prev => ({ ...prev, symbols: newValue }))}
-                renderInput={(params) => (
-                  <TextField {...params} label="Trading Symbols" margin="normal" />
-                )}
-              />
+              {/* Symbols are now specified per backtest */}
             </Grid>
             <Grid item xs={12} md={6}>
-              <TextField
-                select
-                fullWidth
-                label="Timeframe"
-                value={formData.timeframe}
-                onChange={(e) => setFormData(prev => ({ ...prev, timeframe: e.target.value }))}
-                margin="normal"
-              >
-                <MenuItem value="1m">1 Minute</MenuItem>
-                <MenuItem value="5m">5 Minutes</MenuItem>
-                <MenuItem value="15m">15 Minutes</MenuItem>
-                <MenuItem value="1h">1 Hour</MenuItem>
-                <MenuItem value="4h">4 Hours</MenuItem>
-                <MenuItem value="1d">1 Day</MenuItem>
-              </TextField>
+              {/* Timeframe is specified per condition */}
             </Grid>
           </Grid>
         )}
@@ -287,11 +322,13 @@ const FunctionalStrategyBuilder: React.FC<{
         {/* Trading Conditions Tab */}
         {activeTab === 1 && (
           <Box>
-            <Typography variant="h6" gutterBottom>Buy Conditions ({formData.buyConditions.length})</Typography>
-            {formData.buyConditions.map((condition: any) => (
+            <Typography variant="h6" gutterBottom>Buy Conditions ({getBuyConditions().length})</Typography>
+            {getBuyConditions().map((condition: StrategyCondition) => (
               <Card key={condition.id} sx={{ mb: 1, p: 2 }}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Typography variant="body2">{condition.description}</Typography>
+                  <Typography variant="body2">
+                    {`${condition.indicator}(${condition.timeframe}) ${condition.operator} ${condition.value}`}
+                  </Typography>
                   <IconButton
                     size="small"
                     color="error"
@@ -303,11 +340,13 @@ const FunctionalStrategyBuilder: React.FC<{
               </Card>
             ))}
 
-            <Typography variant="h6" gutterBottom sx={{ mt: 3 }}>Sell Conditions ({formData.sellConditions.length})</Typography>
-            {formData.sellConditions.map((condition: any) => (
+            <Typography variant="h6" gutterBottom sx={{ mt: 3 }}>Sell Conditions ({getSellConditions().length})</Typography>
+            {getSellConditions().map((condition: StrategyCondition) => (
               <Card key={condition.id} sx={{ mb: 1, p: 2 }}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Typography variant="body2">{condition.description}</Typography>
+                  <Typography variant="body2">
+                    {`${condition.indicator}(${condition.timeframe}) ${condition.operator} ${condition.value}`}
+                  </Typography>
                   <IconButton
                     size="small"
                     color="error"
@@ -421,14 +460,25 @@ const FunctionalStrategyBuilder: React.FC<{
 };
 
 const Strategies: React.FC = () => {
-  const [strategies, setStrategies] = useState<SimpleStrategy[]>([]);
-  const [editingStrategy, setEditingStrategy] = useState<SimpleStrategy | null>(null);
+  const [strategies, setStrategies] = useState<Strategy[]>([]);
+  const [editingStrategy, setEditingStrategy] = useState<Strategy | null>(null);
   const [strategyBuilderOpen, setStrategyBuilderOpen] = useState(false);
   const [builderOpen, setBuilderOpen] = useState(false);
 
-  // Load strategies from localStorage on component mount
+  // Load strategies from API on component mount
   React.useEffect(() => {
-    setStrategies(getStrategiesFromStorage());
+    const loadStrategies = async () => {
+      try {
+        const response = await fetch('/api/v1/strategies');
+        if (response.ok) {
+          const data = await response.json();
+          setStrategies(data.strategies || []);
+        }
+      } catch (error) {
+        console.error('Failed to load strategies:', error);
+      }
+    };
+    loadStrategies();
   }, []);
 
   const handleOpenBuilder = () => {
@@ -439,22 +489,33 @@ const Strategies: React.FC = () => {
     setBuilderOpen(false);
   };
 
-  const handleSaveStrategy = (name: string, description: string) => {
-    const newStrategy: SimpleStrategy = {
-      id: `strategy_${Date.now()}`,
-      name,
-      description,
-      created: new Date().toISOString(),
-      isActive: false,
-      buyConditions: [],
-      sellConditions: [],
-      symbols: ['AAPL'],
-      timeframe: '1h'
-    };
-    
-    const updatedStrategies = [...strategies, newStrategy];
-    setStrategies(updatedStrategies);
-    saveStrategiesToStorage(updatedStrategies);
+  const handleSaveStrategy = async (name: string, description: string) => {
+    try {
+      const response = await fetch('/api/v1/strategies', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name,
+          description,
+          rules: [],
+          risk_management: {
+            position_size_percent: 10.0,
+            max_positions: 5,
+            use_trailing_stop: false
+          },
+          active: false
+        }),
+      });
+
+      if (response.ok) {
+        const newStrategy = await response.json();
+        setStrategies(prev => [...prev, newStrategy]);
+      }
+    } catch (error) {
+      console.error('Failed to create strategy:', error);
+    }
   };
 
   const handleEditStrategy = (strategyId: string) => {
@@ -475,38 +536,112 @@ const Strategies: React.FC = () => {
     setEditingStrategy(null);
   };
 
-  const handleSaveStrategyFromBuilder = (updatedStrategy: SimpleStrategy) => {
-    if (editingStrategy) {
-      // Update existing strategy
-      const updatedStrategies = strategies.map(s =>
-        s.id === updatedStrategy.id ? updatedStrategy : s
-      );
-      setStrategies(updatedStrategies);
-      saveStrategiesToStorage(updatedStrategies);
-    } else {
-      // Create new strategy
-      const updatedStrategies = [...strategies, updatedStrategy];
-      setStrategies(updatedStrategies);
-      saveStrategiesToStorage(updatedStrategies);
+  const handleSaveStrategyFromBuilder = async (strategyData: Strategy) => {
+    try {
+      // Ensure proper data structure for API
+      const apiStrategy = {
+        name: strategyData.name.trim(),
+        description: strategyData.description?.trim() || '',
+        rules: [
+          {
+            id: 'buy_rule',
+            type: 'buy',
+            conditions: strategyData.rules.find(r => r.type === 'buy')?.conditions || [],
+            logic: 'and'
+          },
+          {
+            id: 'sell_rule',
+            type: 'sell',
+            conditions: strategyData.rules.find(r => r.type === 'sell')?.conditions || [],
+            logic: 'and'
+          }
+        ],
+        risk_management: {
+          position_size_percent: strategyData.risk_management?.position_size_percent || 10,
+          max_positions: strategyData.risk_management?.max_positions || 5,
+          use_trailing_stop: strategyData.risk_management?.use_trailing_stop || false,
+          stop_loss_percent: strategyData.risk_management?.stop_loss_percent,
+          take_profit_percent: strategyData.risk_management?.take_profit_percent,
+          trailing_stop_percent: strategyData.risk_management?.trailing_stop_percent
+        },
+        active: false
+      };
+
+      if (editingStrategy) {
+        // Update existing strategy
+        const response = await fetch(`/api/v1/strategies/${editingStrategy.id}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            ...apiStrategy,
+            id: editingStrategy.id
+          }),
+        });
+
+        if (response.ok) {
+          const updated = await response.json();
+          setStrategies(prev => prev.map(s => s.id === updated.id ? updated : s));
+        } else {
+          throw new Error('Failed to update strategy');
+        }
+      } else {
+        // Create new strategy
+        const response = await fetch('/api/v1/strategies', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(apiStrategy),
+        });
+
+        if (response.ok) {
+          const created = await response.json();
+          setStrategies(prev => [...prev, created]);
+        } else {
+          throw new Error('Failed to create strategy');
+        }
+      }
+    } catch (error) {
+      console.error('Failed to save strategy:', error);
     }
     setStrategyBuilderOpen(false);
     setEditingStrategy(null);
   };
 
-  const handleToggleStrategy = (strategyId: string) => {
-    const updatedStrategies = strategies.map(strategy =>
-      strategy.id === strategyId
-        ? { ...strategy, isActive: !strategy.isActive }
-        : strategy
-    );
-    setStrategies(updatedStrategies);
-    saveStrategiesToStorage(updatedStrategies);
+  const handleToggleStrategy = async (strategyId: string) => {
+    const strategy = strategies.find(s => s.id === strategyId);
+    if (!strategy) return;
+
+    try {
+      const endpoint = strategy.active ? 'deactivate' : 'activate';
+      const response = await fetch(`/api/v1/strategies/${strategyId}/${endpoint}`, {
+        method: 'POST',
+      });
+
+      if (response.ok) {
+        setStrategies(prev => prev.map(s =>
+          s.id === strategyId ? { ...s, active: !s.active } : s
+        ));
+      }
+    } catch (error) {
+      console.error('Failed to toggle strategy:', error);
+    }
   };
 
-  const handleDeleteStrategy = (strategyId: string) => {
-    const updatedStrategies = strategies.filter(strategy => strategy.id !== strategyId);
-    setStrategies(updatedStrategies);
-    saveStrategiesToStorage(updatedStrategies);
+  const handleDeleteStrategy = async (strategyId: string) => {
+    try {
+      const response = await fetch(`/api/v1/strategies/${strategyId}`, {
+        method: 'DELETE',
+      });
+
+      if (response.ok) {
+        setStrategies(prev => prev.filter(s => s.id !== strategyId));
+      }
+    } catch (error) {
+      console.error('Failed to delete strategy:', error);
+    }
   };
 
   const formatDate = (dateString: string) => {
@@ -519,8 +654,10 @@ const Strategies: React.FC = () => {
     });
   };
 
-  const getStrategyComplexity = (strategy: any) => {
-    const totalConditions = strategy.buyConditions.length + strategy.sellConditions.length;
+  const getStrategyComplexity = (strategy: Strategy) => {
+    const buyConditions = strategy.rules.find(r => r.type === 'buy')?.conditions.length || 0;
+    const sellConditions = strategy.rules.find(r => r.type === 'sell')?.conditions.length || 0;
+    const totalConditions = buyConditions + sellConditions;
     if (totalConditions === 0) return 'Not configured';
     if (totalConditions <= 2) return 'Simple';
     if (totalConditions <= 4) return 'Moderate';
@@ -595,7 +732,7 @@ const Strategies: React.FC = () => {
                     Active Strategies
                   </Typography>
                   <Typography variant="h4" color="success.main">
-                    {strategies.filter(s => s.isActive).length}
+                    {strategies.filter(s => s.active).length}
                   </Typography>
                 </Box>
                 <PlayIcon color="success" sx={{ fontSize: 40 }} />
@@ -613,8 +750,12 @@ const Strategies: React.FC = () => {
                     Avg Conditions
                   </Typography>
                   <Typography variant="h4">
-                    {strategies.length > 0 
-                      ? Math.round(strategies.reduce((acc, s) => acc + s.buyConditions.length + s.sellConditions.length, 0) / strategies.length)
+                    {strategies.length > 0
+                      ? Math.round(strategies.reduce((acc, s) => {
+                          const buyCount = s.rules.find(r => r.type === 'buy')?.conditions.length || 0;
+                          const sellCount = s.rules.find(r => r.type === 'sell')?.conditions.length || 0;
+                          return acc + buyCount + sellCount;
+                        }, 0) / strategies.length)
                       : 0
                     }
                   </Typography>
@@ -634,7 +775,8 @@ const Strategies: React.FC = () => {
                     Symbols Covered
                   </Typography>
                   <Typography variant="h4">
-                    {new Set(strategies.flatMap(s => s.symbols)).size}
+                    {/* Symbols are now specified in strategy conditions */}
+                    N/A
                   </Typography>
                 </Box>
                 <AssessmentIcon color="warning" sx={{ fontSize: 40 }} />
@@ -695,34 +837,28 @@ const Strategies: React.FC = () => {
                   </TableCell>
                   <TableCell>
                     <Chip
-                      label={strategy.isActive ? 'Active' : 'Inactive'}
-                      color={strategy.isActive ? 'success' : 'default'}
+                      label={strategy.active ? 'Active' : 'Inactive'}
+                      color={strategy.active ? 'success' : 'default'}
                       size="small"
                     />
                   </TableCell>
                   <TableCell>
                     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-                      {strategy.symbols.slice(0, 3).map((symbol: string) => (
-                        <Chip
-                          key={symbol}
-                          label={symbol}
-                          size="small"
-                          variant="outlined"
-                        />
-                      ))}
-                      {strategy.symbols.length > 3 && (
-                        <Chip
-                          label={`+${strategy.symbols.length - 3}`}
-                          size="small"
-                          variant="outlined"
-                        />
-                      )}
+                     {/* Symbols are now specified in backtests */}
+                     <Chip
+                       key="default"
+                       label="Any"
+                       size="small"
+                       variant="outlined"
+                     />
                     </Box>
                   </TableCell>
-                  <TableCell>{strategy.timeframe}</TableCell>
+                  <TableCell>
+                    {strategy.rules.length > 0 ? strategy.rules[0].conditions[0]?.timeframe || 'Any' : 'Any'}
+                  </TableCell>
                   <TableCell>
                     <Typography variant="body2">
-                      Buy: {strategy.buyConditions.length} | Sell: {strategy.sellConditions.length}
+                      Buy: {strategy.rules.find(r => r.type === 'buy')?.conditions.length || 0} | Sell: {strategy.rules.find(r => r.type === 'sell')?.conditions.length || 0}
                     </Typography>
                   </TableCell>
                   <TableCell>
@@ -738,7 +874,7 @@ const Strategies: React.FC = () => {
                   </TableCell>
                   <TableCell>
                     <Typography variant="body2">
-                      {formatDate(strategy.created)}
+                      {formatDate(strategy.created_at)}
                     </Typography>
                   </TableCell>
                   <TableCell>
@@ -751,13 +887,13 @@ const Strategies: React.FC = () => {
                           <EditIcon />
                         </IconButton>
                       </Tooltip>
-                      <Tooltip title={strategy.isActive ? 'Stop Strategy' : 'Start Strategy'}>
+                      <Tooltip title={strategy.active ? 'Stop Strategy' : 'Start Strategy'}>
                         <IconButton
                           size="small"
-                          color={strategy.isActive ? 'error' : 'success'}
+                          color={strategy.active ? 'error' : 'success'}
                           onClick={() => handleToggleStrategy(strategy.id)}
                         >
-                          {strategy.isActive ? <StopIcon /> : <PlayIcon />}
+                          {strategy.active ? <StopIcon /> : <PlayIcon />}
                         </IconButton>
                       </Tooltip>
                       <Tooltip title="Delete Strategy">

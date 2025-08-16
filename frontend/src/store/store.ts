@@ -1,39 +1,26 @@
 import { configureStore, createSlice } from '@reduxjs/toolkit';
 
-// Auth slice
+// Auth slice (single-user mode)
 const authSlice = createSlice({
   name: 'auth',
   initialState: {
-    user: null,
-    isAuthenticated: false,
+    user: {
+      id: 'single_user',
+      email: 'trader@local',
+      firstName: 'Trader',
+      lastName: '7'
+    },
+    isAuthenticated: true,
     isLoading: false,
     error: null,
   },
   reducers: {
-    loginStart: (state) => {
-      state.isLoading = true;
-      state.error = null;
-    },
-    loginSuccess: (state, action) => {
-      state.isLoading = false;
-      state.isAuthenticated = true;
-      state.user = action.payload;
-      state.error = null;
-    },
-    loginFailure: (state, action) => {
-      state.isLoading = false;
-      state.isAuthenticated = false;
-      state.user = null;
-      state.error = action.payload;
-    },
-    logout: (state) => {
-      state.isAuthenticated = false;
-      state.user = null;
-      state.error = null;
-    },
-    clearError: (state) => {
-      state.error = null;
-    },
+    // All auth actions are no-ops in single-user mode
+    loginStart: (state) => state,
+    loginSuccess: (state) => state,
+    loginFailure: (state) => state,
+    logout: (state) => state,
+    clearError: (state) => state,
   },
 });
 

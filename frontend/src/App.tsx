@@ -7,7 +7,6 @@ import { RootState } from './store/store';
 
 // Components
 import Layout from './components/layout/Layout.tsx';
-import ProtectedRoute from './components/auth/ProtectedRoute.tsx';
 import ErrorBoundary from './components/common/ErrorBoundary.tsx';
 
 // Pages
@@ -15,7 +14,6 @@ import Dashboard from './pages/Dashboard.tsx';
 import Portfolio from './pages/Portfolio.tsx';
 import Trading from './pages/Trading.tsx';
 import ChartsPage from './pages/Charts.tsx';
-import LoginPage from './pages/LoginPage.tsx';
 import Strategies from './pages/Strategies.tsx';
 import Backtesting from './pages/Backtesting.tsx';
 
@@ -94,135 +92,103 @@ function App() {
       <CssBaseline />
       <ErrorBoundary>
         <Routes>
-          {/* Public route - Login */}
-          <Route
-            path="/login"
-            element={
-              <ProtectedRoute requireAuth={false}>
-                <LoginPage />
-              </ProtectedRoute>
-            }
-          />
-
-          {/* Protected routes - Main app */}
+          {/* Main app routes */}
           <Route
             path="/"
             element={
-              <ProtectedRoute>
-                <Layout>
-                  <Dashboard />
-                </Layout>
-              </ProtectedRoute>
+              <Layout>
+                <Dashboard />
+              </Layout>
             }
           />
 
           <Route
             path="/portfolio"
             element={
-              <ProtectedRoute>
-                <Layout>
-                  <Portfolio />
-                </Layout>
-              </ProtectedRoute>
+              <Layout>
+                <Portfolio />
+              </Layout>
             }
           />
 
           <Route
             path="/trading"
             element={
-              <ProtectedRoute>
-                <Layout>
-                  <Trading />
-                </Layout>
-              </ProtectedRoute>
+              <Layout>
+                <Trading />
+              </Layout>
             }
           />
 
           <Route
             path="/charts"
             element={
-              <ProtectedRoute>
-                <Layout>
-                  <ChartsPage />
-                </Layout>
-              </ProtectedRoute>
+              <Layout>
+                <ChartsPage />
+              </Layout>
             }
           />
 
           <Route
             path="/strategies"
             element={
-              <ProtectedRoute>
-                <Layout>
-                  <Strategies />
-                </Layout>
-              </ProtectedRoute>
+              <Layout>
+                <Strategies />
+              </Layout>
             }
           />
 
           <Route
             path="/backtesting"
             element={
-              <ProtectedRoute>
-                <Layout>
-                  <Backtesting />
-                </Layout>
-              </ProtectedRoute>
+              <Layout>
+                <Backtesting />
+              </Layout>
             }
           />
 
           <Route
             path="/history"
             element={
-              <ProtectedRoute>
-                <Layout>
-                  <History />
-                </Layout>
-              </ProtectedRoute>
+              <Layout>
+                <History />
+              </Layout>
             }
           />
 
           <Route
             path="/settings"
             element={
-              <ProtectedRoute>
-                <Layout>
-                  <Settings />
-                </Layout>
-              </ProtectedRoute>
+              <Layout>
+                <Settings />
+              </Layout>
             }
           />
 
           <Route
             path="/notifications"
             element={
-              <ProtectedRoute>
-                <Layout>
-                  <Notifications />
-                </Layout>
-              </ProtectedRoute>
+              <Layout>
+                <Notifications />
+              </Layout>
             }
           />
 
           <Route
             path="/chart-test"
             element={
-              <ProtectedRoute>
-                <Layout>
-                  <ChartLayoutFixTest />
-                </Layout>
-              </ProtectedRoute>
+              <Layout>
+                <ChartLayoutFixTest />
+              </Layout>
             }
           />
 
           <Route
             path="/resize-test"
             element={
-              <ProtectedRoute>
-                <Layout>
-                  <ResizeDragTest />
-                </Layout>
-              </ProtectedRoute>
+              <Layout>
+                <ResizeDragTest />
+              </Layout>
             }
           />
 

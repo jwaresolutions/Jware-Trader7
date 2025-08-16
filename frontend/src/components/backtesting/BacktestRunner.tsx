@@ -32,9 +32,29 @@ import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 
+interface BacktestResult {
+  performance: {
+    total_return: number;
+    sharpe_ratio: number;
+    max_drawdown: number;
+    win_rate: number;
+    trades_count: number;
+  };
+  trades: Array<{
+    symbol: string;
+    side: 'buy' | 'sell';
+    entry_price: number;
+    exit_price: number;
+    entry_time: string;
+    exit_time: string;
+    profit_loss: number;
+    profit_loss_pct: number;
+  }>;
+}
+
 interface BacktestRunnerProps {
   onBacktestStart: () => void;
-  onBacktestComplete: (result: any) => void;
+  onBacktestComplete: (result: BacktestResult) => void;
   onBacktestError: (error: string) => void;
 }
 
@@ -73,7 +93,35 @@ const BacktestRunner: React.FC<BacktestRunnerProps> = ({
     enableCrypto: false
   });
 
-  const [strategies, setStrategies] = useState<any[]>([]);
+  interface Strategy {
+    id: string;
+    name: string;
+    description?: string;
+    rules: {
+      id: string;
+      type: string;
+      conditions: Array<{
+        id: string;
+        type: string;
+        indicator: string;
+        operator: string;
+        value: number;
+        timeframe: string;
+      }>;
+      logic: string;
+    }[];
+    risk_management: {
+      position_size_percent: number;
+      max_positions: number;
+      use_trailing_stop: boolean;
+    };
+    active: boolean;
+    created_at: string;
+    updated_at: string;
+    backtest_count: number;
+  }
+
+  const [strategies, setStrategies] = useState<Strategy[]>([]);
   const [isRunning, setIsRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [symbolInput, setSymbolInput] = useState('');
@@ -85,82 +133,59 @@ const BacktestRunner: React.FC<BacktestRunnerProps> = ({
 
   const loadStrategies = async () => {
     try {
-      // First, try to load from localStorage (from Strategy Builder)
-      const localStrategies = localStorage.getItem('trading-strategies');
-      let strategiesFromLocal: any[] = [];
-      
-      if (localStrategies) {
-        try {
-          strategiesFromLocal = JSON.parse(localStrategies);
-        } catch (e) {
-          console.error('Failed to parse local strategies:', e);
-        }
-      }
-
-      // Try to load from API
-      let strategiesFromAPI: any[] = [];
-      try {
-        const response = await fetch('/api/v1/strategies');
-        if (response.ok) {
-          const data = await response.json();
-          strategiesFromAPI = data.strategies || [];
-        }
-      } catch (apiError) {
-        console.log('API not available, using local strategies');
-      }
-
-      // Combine strategies from both sources
-      const allStrategies = [
-        ...strategiesFromAPI,
-        ...strategiesFromLocal.map(strategy => ({
-          id: strategy.id,
-          name: strategy.name,
-          description: strategy.description || ''
-        }))
-      ];
-
-      // If no strategies from either source, use mock strategies
-      if (allStrategies.length === 0) {
-        setStrategies([
-          {
-            id: 'strategy_1',
-            name: 'Simple Moving Average Crossover',
-            description: 'Buy when 50-day SMA crosses above 200-day SMA, sell when it crosses below'
-          },
-          {
-            id: 'strategy_2',
-            name: 'RSI Oversold/Overbought',
-            description: 'Buy when RSI < 30 (oversold), sell when RSI > 70 (overbought)'
-          },
-          {
-            id: 'strategy_3',
-            name: 'MACD Bullish/Bearish',
-            description: 'Buy when MACD crosses above signal line, sell when it crosses below'
-          }
-        ]);
+      const response = await fetch('/api/v1/strategies');
+      if (response.ok) {
+        const data = await response.json();
+        console.log('Loaded strategies:', data.strategies);
+        setStrategies(data.strategies || []);
       } else {
-        setStrategies(allStrategies);
+        console.error('Failed to load strategies:', response.statusText);
       }
     } catch (error) {
       console.error('Failed to load strategies:', error);
       // Fallback to mock strategies
-      setStrategies([
-        {
-          id: 'strategy_1',
-          name: 'Simple Moving Average Crossover',
-          description: 'Buy when 50-day SMA crosses above 200-day SMA, sell when it crosses below'
+      setStrategies([{
+        id: 'mock_strategy_1',
+        name: 'Simple Moving Average Crossover',
+        description: 'Buy when 50-day SMA crosses above 200-day SMA, sell when it crosses below',
+        rules: [
+          {
+            id: 'buy_rule_1',
+            type: 'buy',
+            conditions: [{
+              id: 'buy_cond_1',
+              type: 'indicator',
+              indicator: 'SMA',
+              operator: 'crosses_above',
+              value: 200,
+              timeframe: '1d'
+            }],
+            logic: 'and'
+          },
+          {
+            id: 'sell_rule_1',
+            type: 'sell',
+            conditions: [{
+              id: 'sell_cond_1',
+              type: 'indicator',
+              indicator: 'SMA',
+              operator: 'crosses_below',
+              value: 200,
+              timeframe: '1d'
+            }],
+            logic: 'and'
+          }
+        ],
+        risk_management: {
+          position_size_percent: 10,
+          max_positions: 5,
+          use_trailing_stop: false
         },
-        {
-          id: 'strategy_2',
-          name: 'RSI Oversold/Overbought',
-          description: 'Buy when RSI < 30 (oversold), sell when RSI > 70 (overbought)'
-        },
-        {
-          id: 'strategy_3',
-          name: 'MACD Bullish/Bearish',
-          description: 'Buy when MACD crosses above signal line, sell when it crosses below'
-        }
-      ]);
+        active: true,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        backtest_count: 0
+      }]);
     }
   };
 

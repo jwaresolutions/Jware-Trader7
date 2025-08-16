@@ -9,13 +9,8 @@ RUN apt-get update && apt-get install -y \
     g++ \
     libpq-dev \
     curl \
+    build-essential \
     && rm -rf /var/lib/apt/lists/*
-
-# Use alternative technical analysis library that works with modern Python/NumPy
-RUN pip install --no-cache-dir \
-    numpy==1.25.2 \
-    pandas==2.1.4 \
-    pandas-ta==0.3.14b
 
 # Copy requirements first for better Docker layer caching
 COPY requirements.txt .

@@ -43,9 +43,33 @@ interface ComparisonConfig {
   symbols: string[];
 }
 
+interface StrategyResult {
+  total_return: number;
+  annual_return: number;
+  sharpe_ratio: number;
+  max_drawdown: number;
+  volatility: number;
+  win_rate: number;
+  total_trades: number;
+  error?: string;
+}
+
+interface ComparisonMetric {
+  best: [string, number];
+  worst: [string, number];
+  rankings: Array<[string, number]>;
+}
+
 interface ComparisonResult {
-  strategies: Record<string, any>;
-  comparison: Record<string, any>;
+  strategies: Record<string, StrategyResult>;
+  comparison: {
+    total_return: ComparisonMetric;
+    annual_return: ComparisonMetric;
+    sharpe_ratio: ComparisonMetric;
+    max_drawdown: ComparisonMetric;
+    volatility: ComparisonMetric;
+    win_rate: ComparisonMetric;
+  };
   period: {
     start_date: string;
     end_date: string;
@@ -63,7 +87,35 @@ const StrategyComparison: React.FC<StrategyComparisonProps> = ({
     symbols: ['AAPL']
   });
 
-  const [strategies, setStrategies] = useState<any[]>([]);
+  interface Strategy {
+    id: string;
+    name: string;
+    description?: string;
+    rules: Array<{
+      id: string;
+      type: string;
+      conditions: Array<{
+        id: string;
+        type: string;
+        indicator: string;
+        operator: string;
+        value: number;
+        timeframe: string;
+      }>;
+      logic: string;
+    }>;
+    risk_management: {
+      position_size_percent: number;
+      max_positions: number;
+      use_trailing_stop: boolean;
+    };
+    active: boolean;
+    created_at: string;
+    updated_at: string;
+    backtest_count: number;
+  }
+
+  const [strategies, setStrategies] = useState<Strategy[]>([]);
   const [isRunning, setIsRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ComparisonResult | null>(null);
@@ -77,10 +129,56 @@ const StrategyComparison: React.FC<StrategyComparisonProps> = ({
       const response = await fetch('/api/v1/strategies');
       if (response.ok) {
         const data = await response.json();
+        console.log('Loaded strategies:', data.strategies);
         setStrategies(data.strategies || []);
+      } else {
+        console.error('Failed to load strategies:', response.statusText);
       }
     } catch (error) {
       console.error('Failed to load strategies:', error);
+      // Fallback to mock strategy
+      setStrategies([{
+        id: 'mock_strategy_1',
+        name: 'Simple Moving Average Crossover',
+        description: 'Buy when 50-day SMA crosses above 200-day SMA, sell when it crosses below',
+        rules: [
+          {
+            id: 'buy_rule_1',
+            type: 'buy',
+            conditions: [{
+              id: 'buy_cond_1',
+              type: 'indicator',
+              indicator: 'SMA',
+              operator: 'crosses_above',
+              value: 200,
+              timeframe: '1d'
+            }],
+            logic: 'and'
+          },
+          {
+            id: 'sell_rule_1',
+            type: 'sell',
+            conditions: [{
+              id: 'sell_cond_1',
+              type: 'indicator',
+              indicator: 'SMA',
+              operator: 'crosses_below',
+              value: 200,
+              timeframe: '1d'
+            }],
+            logic: 'and'
+          }
+        ],
+        risk_management: {
+          position_size_percent: 10,
+          max_positions: 5,
+          use_trailing_stop: false
+        },
+        active: true,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        backtest_count: 0
+      }]);
     }
   };
 

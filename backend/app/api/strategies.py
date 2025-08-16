@@ -10,8 +10,11 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Depends, Query
 from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..core.auth import get_current_user
+from ..core.database import get_db
+from ..models.strategy import Strategy
 
 logger = logging.getLogger(__name__)
 
@@ -75,14 +78,10 @@ class StrategyResponse(BaseModel):
     sharpe_ratio: Optional[float] = None
 
 
-# In-memory storage for strategies (in production, use database)
-strategies_storage: Dict[str, Dict] = {}
-
-
 @router.post("", response_model=StrategyResponse)
 async def create_strategy(
     strategy_request: StrategyRequest,
-    current_user = Depends(get_current_user)
+    db: AsyncSession = Depends(get_db)
 ):
     """
     Create a new trading strategy.
@@ -90,28 +89,38 @@ async def create_strategy(
     Creates a new strategy with buy/sell rules and risk management settings.
     """
     try:
-        strategy_id = str(uuid4())
-        now = datetime.now(timezone.utc)
+        # Create new strategy
+        strategy = Strategy(
+            name=strategy_request.name,
+            description=strategy_request.description,
+            config={
+                "rules": [rule.dict() for rule in strategy_request.rules],
+                "risk_management": strategy_request.risk_management.dict()
+            },
+            is_active=strategy_request.active,
+            user_id=None  # Single user mode
+        )
         
-        strategy_data = {
-            "id": strategy_id,
-            "name": strategy_request.name,
-            "description": strategy_request.description,
-            "rules": [rule.dict() for rule in strategy_request.rules],
-            "risk_management": strategy_request.risk_management.dict(),
-            "active": strategy_request.active,
-            "created_at": now,
-            "updated_at": now,
-            "user_id": str(current_user.get("id", "anonymous")),
-            "backtest_count": 0,
-            "avg_return": None,
-            "max_drawdown": None,
-            "sharpe_ratio": None
-        }
+        db.add(strategy)
+        await db.commit()
+        await db.refresh(strategy)
         
-        strategies_storage[strategy_id] = strategy_data
-        
-        return StrategyResponse(**strategy_data)
+        # Convert to response model
+        return StrategyResponse(
+            id=str(strategy.id),
+            name=strategy.name,
+            description=strategy.description,
+            rules=strategy.config["rules"],
+            risk_management=strategy.config["risk_management"],
+            active=strategy.is_active,
+            created_at=strategy.created_at,
+            updated_at=strategy.updated_at,
+            user_id=None,
+            backtest_count=len(strategy.backtest_results),
+            avg_return=None,
+            max_drawdown=None,
+            sharpe_ratio=None
+        )
         
     except Exception as e:
         logger.error(f"Error creating strategy: {e}")
@@ -122,7 +131,7 @@ async def create_strategy(
 async def get_strategies(
     active_only: bool = Query(False, description="Return only active strategies"),
     limit: int = Query(50, ge=1, le=100),
-    current_user = Depends(get_current_user)
+    db: AsyncSession = Depends(get_db)
 ):
     """
     Get all strategies for the current user.
@@ -130,20 +139,36 @@ async def get_strategies(
     Returns a list of all strategies with optional filtering by active status.
     """
     try:
-        user_id = str(current_user.get("id", "anonymous"))
+        # Query strategies from database
+        query = select(Strategy)
+        if active_only:
+            query = query.where(Strategy.is_active == True)
+            
+        query = query.order_by(Strategy.created_at.desc()).limit(limit)
+        result = await db.execute(query)
+        strategies = result.scalars().all()
         
-        # Filter strategies by user and active status
-        filtered_strategies = []
-        for strategy_data in strategies_storage.values():
-            if strategy_data.get("user_id") == user_id:
-                if not active_only or strategy_data.get("active", True):
-                    filtered_strategies.append(StrategyResponse(**strategy_data))
-        
-        # Sort by created_at descending
-        filtered_strategies.sort(key=lambda s: s.created_at, reverse=True)
-        
+        # Convert to response models
+        strategy_responses = []
+        for strategy in strategies:
+            strategy_responses.append(StrategyResponse(
+                id=str(strategy.id),
+                name=strategy.name,
+                description=strategy.description,
+                rules=strategy.config["rules"],
+                risk_management=strategy.config["risk_management"],
+                active=strategy.is_active,
+                created_at=strategy.created_at,
+                updated_at=strategy.updated_at,
+                user_id=None,
+                backtest_count=len(strategy.backtest_results),
+                avg_return=None,
+                max_drawdown=None,
+                sharpe_ratio=None
+            ))
+            
         return {
-            "strategies": filtered_strategies[:limit]
+            "strategies": strategy_responses
         }
         
     except Exception as e:
@@ -154,7 +179,7 @@ async def get_strategies(
 @router.get("/{strategy_id}", response_model=StrategyResponse)
 async def get_strategy(
     strategy_id: str,
-    current_user = Depends(get_current_user)
+    db: AsyncSession = Depends(get_db)
 ):
     """
     Get a specific strategy by ID.
@@ -162,17 +187,27 @@ async def get_strategy(
     Returns detailed strategy information including rules and risk management.
     """
     try:
-        if strategy_id not in strategies_storage:
+        query = select(Strategy).where(Strategy.id == strategy_id)
+        result = await db.execute(query)
+        strategy = result.scalar_one_or_none()
+        if not strategy:
             raise HTTPException(status_code=404, detail="Strategy not found")
-        
-        strategy_data = strategies_storage[strategy_id]
-        user_id = str(current_user.get("id", "anonymous"))
-        
-        # Check if user owns this strategy
-        if strategy_data.get("user_id") != user_id:
-            raise HTTPException(status_code=403, detail="Access denied")
-        
-        return StrategyResponse(**strategy_data)
+            
+        return StrategyResponse(
+            id=str(strategy.id),
+            name=strategy.name,
+            description=strategy.description,
+            rules=strategy.config["rules"],
+            risk_management=strategy.config["risk_management"],
+            active=strategy.is_active,
+            created_at=strategy.created_at,
+            updated_at=strategy.updated_at,
+            user_id=None,
+            backtest_count=len(strategy.backtest_results),
+            avg_return=None,
+            max_drawdown=None,
+            sharpe_ratio=None
+        )
         
     except HTTPException:
         raise
@@ -185,7 +220,7 @@ async def get_strategy(
 async def update_strategy(
     strategy_id: str,
     strategy_request: StrategyRequest,
-    current_user = Depends(get_current_user)
+    db: AsyncSession = Depends(get_db)
 ):
     """
     Update an existing strategy.
@@ -193,29 +228,39 @@ async def update_strategy(
     Updates strategy rules, risk management, and other settings.
     """
     try:
-        if strategy_id not in strategies_storage:
+        query = select(Strategy).where(Strategy.id == strategy_id)
+        result = await db.execute(query)
+        strategy = result.scalar_one_or_none()
+        if not strategy:
             raise HTTPException(status_code=404, detail="Strategy not found")
-        
-        strategy_data = strategies_storage[strategy_id]
-        user_id = str(current_user.get("id", "anonymous"))
-        
-        # Check if user owns this strategy
-        if strategy_data.get("user_id") != user_id:
-            raise HTTPException(status_code=403, detail="Access denied")
-        
-        # Update strategy data
-        strategy_data.update({
-            "name": strategy_request.name,
-            "description": strategy_request.description,
+            
+        # Update strategy
+        strategy.name = strategy_request.name
+        strategy.description = strategy_request.description
+        strategy.config = {
             "rules": [rule.dict() for rule in strategy_request.rules],
-            "risk_management": strategy_request.risk_management.dict(),
-            "active": strategy_request.active,
-            "updated_at": datetime.now(timezone.utc)
-        })
+            "risk_management": strategy_request.risk_management.dict()
+        }
+        strategy.is_active = strategy_request.active
         
-        strategies_storage[strategy_id] = strategy_data
+        await db.commit()
+        await db.refresh(strategy)
         
-        return StrategyResponse(**strategy_data)
+        return StrategyResponse(
+            id=str(strategy.id),
+            name=strategy.name,
+            description=strategy.description,
+            rules=strategy.config["rules"],
+            risk_management=strategy.config["risk_management"],
+            active=strategy.is_active,
+            created_at=strategy.created_at,
+            updated_at=strategy.updated_at,
+            user_id=None,
+            backtest_count=len(strategy.backtest_results),
+            avg_return=None,
+            max_drawdown=None,
+            sharpe_ratio=None
+        )
         
     except HTTPException:
         raise
@@ -227,7 +272,7 @@ async def update_strategy(
 @router.delete("/{strategy_id}")
 async def delete_strategy(
     strategy_id: str,
-    current_user = Depends(get_current_user)
+    db: AsyncSession = Depends(get_db)
 ):
     """
     Delete a strategy.
@@ -235,17 +280,14 @@ async def delete_strategy(
     Permanently removes a strategy from the system.
     """
     try:
-        if strategy_id not in strategies_storage:
+        query = select(Strategy).where(Strategy.id == strategy_id)
+        result = await db.execute(query)
+        strategy = result.scalar_one_or_none()
+        if not strategy:
             raise HTTPException(status_code=404, detail="Strategy not found")
-        
-        strategy_data = strategies_storage[strategy_id]
-        user_id = str(current_user.get("id", "anonymous"))
-        
-        # Check if user owns this strategy
-        if strategy_data.get("user_id") != user_id:
-            raise HTTPException(status_code=403, detail="Access denied")
-        
-        del strategies_storage[strategy_id]
+            
+        await db.delete(strategy)
+        await db.commit()
         
         return {"message": "Strategy deleted successfully"}
         
@@ -259,7 +301,7 @@ async def delete_strategy(
 @router.post("/{strategy_id}/activate")
 async def activate_strategy(
     strategy_id: str,
-    current_user = Depends(get_current_user)
+    db: AsyncSession = Depends(get_db)
 ):
     """
     Activate a strategy.
@@ -267,18 +309,14 @@ async def activate_strategy(
     Sets the strategy as active for use in backtesting and live trading.
     """
     try:
-        if strategy_id not in strategies_storage:
+        query = select(Strategy).where(Strategy.id == strategy_id)
+        result = await db.execute(query)
+        strategy = result.scalar_one_or_none()
+        if not strategy:
             raise HTTPException(status_code=404, detail="Strategy not found")
-        
-        strategy_data = strategies_storage[strategy_id]
-        user_id = str(current_user.get("id", "anonymous"))
-        
-        # Check if user owns this strategy
-        if strategy_data.get("user_id") != user_id:
-            raise HTTPException(status_code=403, detail="Access denied")
-        
-        strategy_data["active"] = True
-        strategy_data["updated_at"] = datetime.now(timezone.utc)
+            
+        strategy.is_active = True
+        await db.commit()
         
         return {"message": "Strategy activated successfully"}
         
@@ -292,7 +330,7 @@ async def activate_strategy(
 @router.post("/{strategy_id}/deactivate")
 async def deactivate_strategy(
     strategy_id: str,
-    current_user = Depends(get_current_user)
+    db: AsyncSession = Depends(get_db)
 ):
     """
     Deactivate a strategy.
@@ -300,18 +338,14 @@ async def deactivate_strategy(
     Sets the strategy as inactive, preventing its use in new backtests or live trading.
     """
     try:
-        if strategy_id not in strategies_storage:
+        query = select(Strategy).where(Strategy.id == strategy_id)
+        result = await db.execute(query)
+        strategy = result.scalar_one_or_none()
+        if not strategy:
             raise HTTPException(status_code=404, detail="Strategy not found")
-        
-        strategy_data = strategies_storage[strategy_id]
-        user_id = str(current_user.get("id", "anonymous"))
-        
-        # Check if user owns this strategy
-        if strategy_data.get("user_id") != user_id:
-            raise HTTPException(status_code=403, detail="Access denied")
-        
-        strategy_data["active"] = False
-        strategy_data["updated_at"] = datetime.now(timezone.utc)
+            
+        strategy.is_active = False
+        await db.commit()
         
         return {"message": "Strategy deactivated successfully"}
         
@@ -325,7 +359,7 @@ async def deactivate_strategy(
 @router.get("/{strategy_id}/validate")
 async def validate_strategy(
     strategy_id: str,
-    current_user = Depends(get_current_user)
+    db: AsyncSession = Depends(get_db)
 ):
     """
     Validate a strategy's configuration.
@@ -333,18 +367,14 @@ async def validate_strategy(
     Checks if the strategy has valid rules and can be used for backtesting.
     """
     try:
-        if strategy_id not in strategies_storage:
+        query = select(Strategy).where(Strategy.id == strategy_id)
+        result = await db.execute(query)
+        strategy = result.scalar_one_or_none()
+        if not strategy:
             raise HTTPException(status_code=404, detail="Strategy not found")
-        
-        strategy_data = strategies_storage[strategy_id]
-        user_id = str(current_user.get("id", "anonymous"))
-        
-        # Check if user owns this strategy
-        if strategy_data.get("user_id") != user_id:
-            raise HTTPException(status_code=403, detail="Access denied")
-        
+            
         # Validate strategy rules
-        rules = strategy_data.get("rules", [])
+        rules = strategy.config.get("rules", [])
         validation_errors = []
         
         if not rules:
@@ -366,7 +396,7 @@ async def validate_strategy(
                 validation_errors.append(f"Rule {i+1} must have at least one condition")
         
         # Validate risk management
-        risk_mgmt = strategy_data.get("risk_management", {})
+        risk_mgmt = strategy.config.get("risk_management", {})
         position_size = risk_mgmt.get("position_size_percent", 0)
         if position_size <= 0 or position_size > 100:
             validation_errors.append("Position size must be between 0 and 100 percent")
@@ -393,122 +423,4 @@ async def validate_strategy(
         raise HTTPException(status_code=500, detail="Failed to validate strategy")
 
 
-# Initialize with sample strategies for demonstration
-def initialize_sample_strategies():
-    """Initialize some sample strategies for demonstration."""
-    sample_strategies = [
-        {
-            "name": "Simple Moving Average Crossover",
-            "description": "Buy when 50-day SMA crosses above 200-day SMA, sell when it crosses below",
-            "rules": [
-                {
-                    "id": "buy_rule_1",
-                    "type": "buy",
-                    "conditions": [
-                        {
-                            "id": "buy_cond_1",
-                            "type": "indicator",
-                            "indicator": "sma_50",
-                            "operator": "crosses_above",
-                            "value": 0,  # Will be compared to sma_200
-                            "timeframe": "1d"
-                        }
-                    ],
-                    "logic": "and"
-                },
-                {
-                    "id": "sell_rule_1", 
-                    "type": "sell",
-                    "conditions": [
-                        {
-                            "id": "sell_cond_1",
-                            "type": "indicator",
-                            "indicator": "sma_50",
-                            "operator": "crosses_below",
-                            "value": 0,  # Will be compared to sma_200
-                            "timeframe": "1d"
-                        }
-                    ],
-                    "logic": "and"
-                }
-            ],
-            "risk_management": {
-                "stop_loss_percent": 5.0,
-                "take_profit_percent": 10.0,
-                "position_size_percent": 10.0,
-                "max_positions": 5,
-                "use_trailing_stop": False
-            }
-        },
-        {
-            "name": "RSI Oversold/Overbought",
-            "description": "Buy when RSI < 30 (oversold), sell when RSI > 70 (overbought)",
-            "rules": [
-                {
-                    "id": "buy_rule_1",
-                    "type": "buy",
-                    "conditions": [
-                        {
-                            "id": "buy_cond_1",
-                            "type": "indicator",
-                            "indicator": "rsi",
-                            "operator": "lt",
-                            "value": 30,
-                            "timeframe": "1d"
-                        }
-                    ],
-                    "logic": "and"
-                },
-                {
-                    "id": "sell_rule_1",
-                    "type": "sell", 
-                    "conditions": [
-                        {
-                            "id": "sell_cond_1",
-                            "type": "indicator",
-                            "indicator": "rsi",
-                            "operator": "gt",
-                            "value": 70,
-                            "timeframe": "1d"
-                        }
-                    ],
-                    "logic": "and"
-                }
-            ],
-            "risk_management": {
-                "stop_loss_percent": 3.0,
-                "take_profit_percent": 6.0,
-                "position_size_percent": 15.0,
-                "max_positions": 3,
-                "use_trailing_stop": True,
-                "trailing_stop_percent": 2.0
-            }
-        }
-    ]
-    
-    # Add sample strategies to storage
-    for strategy_template in sample_strategies:
-        strategy_id = str(uuid4())
-        now = datetime.now(timezone.utc)
-        
-        strategy_data = {
-            "id": strategy_id,
-            "name": strategy_template["name"],
-            "description": strategy_template["description"],
-            "rules": strategy_template["rules"],
-            "risk_management": strategy_template["risk_management"],
-            "active": True,
-            "created_at": now,
-            "updated_at": now,
-            "user_id": "demo_user",  # Demo user for sample strategies
-            "backtest_count": 0,
-            "avg_return": None,
-            "max_drawdown": None,
-            "sharpe_ratio": None
-        }
-        
-        strategies_storage[strategy_id] = strategy_data
-
-
-# Initialize sample strategies when module loads
-initialize_sample_strategies()
+# End of file
